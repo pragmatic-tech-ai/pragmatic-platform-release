@@ -46,14 +46,21 @@ spec:
     - name: own
       expression: >-
         request.namespace == '{{ $ns }}' && request.resource.resource in ['secrets', 'configmaps', 'leases']
-        && variables.target.metadata.name in ['pragmatic-hive-identity', 'pragmatic-hive-enrolment', 'pragmatic-hive-intents', 'pragmatic-hive-agent-intents']
+        && variables.target.metadata.name in ['pragmatic-hive-identity', 'pragmatic-hive-enrolment', 'pragmatic-hive-intents', 'pragmatic-hive-agent-intents', 'pragmatic-hive-names']
+    {{- if include "engine.subdomain" . }}
+    # The hive's two certificate Secrets (C5.2), by name, in the console's and the sign-in service's namespaces.
+    - name: tls
+      expression: >-
+        request.resource.resource == 'secrets' && ((request.namespace == '{{ $ns }}' && variables.target.metadata.name == '{{ printf "%s-tls" .Values.console.host }}')
+        || (request.namespace == '{{ $idp }}' && variables.target.metadata.name == '{{ printf "%s-tls" (include "engine.idpHost" .) }}'))
+    {{- end }}
     - name: workload
       expression: >-
         request.resource.group == 'apps' && ((request.resource.resource == 'deployments' && ((request.namespace == '{{ $ns }}' && variables.target.metadata.name in ['{{ $console }}', '{{ $name }}'])
         || (request.namespace == '{{ $idp }}' && variables.target.metadata.name == '{{ $idp }}')))
         || (request.resource.resource == 'statefulsets' && request.namespace == '{{ $ns }}' && variables.target.metadata.name == 'pragmatic-postgres'))
   validations:
-    - expression: "variables.own || variables.workload"
+    - expression: "variables.own || variables.workload{{ if include "engine.subdomain" . }} || variables.tls{{ end }}"
       message: "The hive agent may only change its own Secret, ConfigMaps and Lease, and the engine's own workloads."
     - expression: >-
         !variables.own || (request.operation != 'DELETE' && has(object.metadata.labels) && 'app.kubernetes.io/managed-by' in object.metadata.labels
@@ -63,6 +70,12 @@ spec:
         !variables.own || request.resource.resource != 'secrets' || request.operation == 'DELETE'
         || (has(object.type) && object.type == 'Opaque' && (!has(object.metadata.annotations) || !('kubernetes.io/service-account.name' in object.metadata.annotations)))
       message: "The hive agent's own Secret is Opaque: never a service-account token."
+    {{- if include "engine.subdomain" . }}
+    - expression: >-
+        !variables.tls || (request.operation != 'DELETE' && has(object.type) && object.type == 'kubernetes.io/tls' && has(object.metadata.labels)
+        && 'app.kubernetes.io/managed-by' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/managed-by'] == 'pragmatic-hive-agent')
+      message: "The hive agent writes its certificate Secrets as kubernetes.io/tls labelled managed-by pragmatic-hive-agent, and never deletes them."
+    {{- end }}
     - expression: "!variables.workload || request.operation == 'UPDATE'"
       message: "The hive agent never creates or deletes a workload: it only moves the engine's own."
     - expression: >-

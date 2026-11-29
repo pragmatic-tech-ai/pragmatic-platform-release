@@ -431,7 +431,7 @@ rules:
     verbs: ["create"]
   - apiGroups: [""]
     resources: ["configmaps"]
-    resourceNames: ["pragmatic-hive-enrolment", "pragmatic-hive-intents"]
+    resourceNames: ["pragmatic-hive-enrolment", "pragmatic-hive-intents", "pragmatic-hive-names"]
     verbs: ["get", "update"]
   # The intent lease (C3.4): one agent pod applies intents at a time.
   - apiGroups: ["coordination.k8s.io"]
@@ -1416,7 +1416,7 @@ spec:
     - name: own
       expression: >-
         request.namespace == 'pragmatic-system' && request.resource.resource in ['secrets', 'configmaps', 'leases']
-        && variables.target.metadata.name in ['pragmatic-hive-identity', 'pragmatic-hive-enrolment', 'pragmatic-hive-intents', 'pragmatic-hive-agent-intents']
+        && variables.target.metadata.name in ['pragmatic-hive-identity', 'pragmatic-hive-enrolment', 'pragmatic-hive-intents', 'pragmatic-hive-agent-intents', 'pragmatic-hive-names']
     - name: workload
       expression: >-
         request.resource.group == 'apps' && ((request.resource.resource == 'deployments' && ((request.namespace == 'pragmatic-system' && variables.target.metadata.name in ['pragmatic-tenant-admin-acme', 'pragmatic-hive-acme-hive-agent'])

@@ -74,6 +74,11 @@ images:
 agent:
   # The platform's agent channel (level connected only).
   channelUrl: https://agent.pragmatic-tech.ai
+  # The ACME directory the agent orders the hive's certificates from when console.address is a hive subdomain (C5.2). Empty:
+  # Let's Encrypt production. A staging directory for a first run.
+  acmeDirectory: ""
+  # Where a relayed hive's tunnel connects its streams (<host>:<port>). Empty: ingress-nginx-controller.ingress-nginx.svc:443.
+  tunnelTarget: ""
   # The platform's trust root the agent pins at enrolment (C3.3): the public half of the platform signing key, published.
   # An enrolment answer signed under any other key is refused (a staging platform, a tampered answer).
   trustRoot:

@@ -95,6 +95,7 @@ class RenderFixture
     public static readonly Connected = { 'tls.mode': 'self-signed' }
     public static readonly Standalone = { 'tls.mode': 'self-signed', level: 'standalone' }
     public static readonly Hosted = { 'tls.mode': 'self-signed', hosted: 'true', 'console.host': 'acme-k3xq.hives.pragmatic-tech.ai', 'console.baseDomain': 'acme-k3xq.hives.pragmatic-tech.ai', 'console.address': 'relayed-hive-subdomain' }
+    public static readonly Relayed = { 'tls.mode': 'self-signed', 'console.host': 'acme-prod.hives.pragmatic-tech.ai', 'console.address': 'relayed-hive-subdomain' }
     public static readonly HookAnnotation = 'helm.sh/hook'
 
     public static Workloads(docs: readonly K8sDoc[]): string[]
@@ -551,7 +552,7 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
             }
         }
         const configMaps = roles.flatMap(role => (role.rules as any[]).filter(rule => (rule.resources as string[]).includes('configmaps')))
-        assert.ok(configMaps.every(rule => (rule.verbs as string[]).every(verb => verb !== 'get' && verb !== 'list' && verb !== 'watch') || JSON.stringify(rule.resourceNames) === JSON.stringify(['pragmatic-hive-enrolment', 'pragmatic-hive-intents'])))
+        assert.ok(configMaps.every(rule => (rule.verbs as string[]).every(verb => verb !== 'get' && verb !== 'list' && verb !== 'watch') || JSON.stringify(rule.resourceNames) === JSON.stringify(['pragmatic-hive-enrolment', 'pragmatic-hive-intents', 'pragmatic-hive-names'])))
         const reporter = ChartFixture.Find(docs, 'ClusterRole', 'pragmatic-hive-agent-reporter')!
         assert.deepEqual(reporter.rules, [
             { apiGroups: ['authentication.k8s.io'], resources: ['tokenreviews'], verbs: ['create'] },
@@ -662,10 +663,11 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.ok(hosts.length > 0)
         for (const host of hosts)
         {
-            assert.ok(host === 'acme-k3xq.hives.pragmatic-tech.ai' || host.endsWith('.acme-k3xq.hives.pragmatic-tech.ai'), host)
+            assert.ok(host === 'acme-k3xq.hives.pragmatic-tech.ai' || host === 'acme-k3xq-idp.hives.pragmatic-tech.ai' || host.endsWith('.acme-k3xq.hives.pragmatic-tech.ai'), host)
         }
         const text = ChartFixture.Text(RenderFixture.Hosted)
-        assert.match(text, /idp-acme\.acme-k3xq\.hives\.pragmatic-tech\.ai/)
+        assert.match(text, /acme-k3xq-idp\.hives\.pragmatic-tech\.ai/)
+        assert.doesNotMatch(text, /idp-acme\.acme-k3xq\.hives/, 'the sign-in service is one label beside the console, so the relay serves it')
         assert.match(ChartFixture.Refusal({ ...RenderFixture.Hosted, 'console.baseDomain': '' }), /console\.baseDomain must equal console\.host/)
     })
 
@@ -681,10 +683,90 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.equal(lint.status, 0, lint.stdout + lint.stderr)
     })
 
+    it('on a hive subdomain the ingresses name the certificate Secrets the agent writes, and the sign-in host sits one label beside the console', () =>
+    {
+        const docs = ChartFixture.Render(RenderFixture.Relayed)
+        const console = ChartFixture.Find(docs, 'Ingress', 'pragmatic-tenant-admin-acme')!
+        assert.equal(console.spec.rules[0].host, 'acme-prod.hives.pragmatic-tech.ai')
+        assert.equal(console.spec.tls[0].secretName, 'acme-prod.hives.pragmatic-tech.ai-tls')
+        const idp = ChartFixture.Find(docs, 'Ingress', 'pragmatic-idp-acme')!
+        assert.equal(idp.spec.rules[0].host, 'acme-prod-idp.hives.pragmatic-tech.ai')
+        assert.deepEqual(idp.spec.tls[0].hosts, ['acme-prod-idp.hives.pragmatic-tech.ai'])
+        assert.equal(idp.spec.tls[0].secretName, 'acme-prod-idp.hives.pragmatic-tech.ai-tls')
+        const direct = ChartFixture.Render({ ...RenderFixture.Relayed, 'console.address': 'hive-subdomain' })
+        assert.equal(ChartFixture.Find(direct, 'Ingress', 'pragmatic-idp-acme')!.spec.tls[0].secretName, 'acme-prod-idp.hives.pragmatic-tech.ai-tls')
+        // Their own domain keeps the minted or operator's Secret and the idp-<tenant> host.
+        const own = ChartFixture.Render(RenderFixture.Connected)
+        assert.equal(ChartFixture.Find(own, 'Ingress', 'pragmatic-tenant-admin-acme')!.spec.tls[0].secretName, 'pragmatic-console-tls')
+        assert.equal(ChartFixture.Find(own, 'Ingress', 'pragmatic-idp-acme')!.spec.rules[0].host, 'idp-acme.acme.example')
+        assert.match(ChartFixture.Refusal({ 'console.host': 'acme.example', 'console.address': 'relayed-hive-subdomain', 'tls.mode': 'self-signed' }), /hive subdomain console/)
+    })
+
+    it('the agent may create and patch its two certificate Secrets by name on a hive subdomain, never read one, and has no such right elsewhere', () =>
+    {
+        const docs = ChartFixture.Render(RenderFixture.Relayed)
+        const secretRules = (kind: string, name: string, source: readonly K8sDoc[] = docs): any[] => (ChartFixture.Find(source, kind, name)!.rules as any[]).filter(rule => rule.resources.includes('secrets'))
+        const system = secretRules('Role', 'pragmatic-hive-acme-hive-agent-enrolment')
+        assert.ok(system.some(rule => rule.verbs.join() === 'patch' && rule.resourceNames?.join() === 'acme-prod.hives.pragmatic-tech.ai-tls'))
+        const idp = secretRules('Role', 'pragmatic-hive-acme-hive-agent-report')
+        assert.ok(idp.some(rule => rule.verbs.join() === 'create' && rule.resourceNames === undefined))
+        assert.ok(idp.some(rule => rule.verbs.join() === 'patch' && rule.resourceNames?.join() === 'acme-prod-idp.hives.pragmatic-tech.ai-tls'))
+        for (const rule of [...system, ...idp].filter(candidate => candidate.resourceNames?.some((name: string) => name.endsWith('-tls'))))
+        {
+            assert.deepEqual(rule.verbs, ['patch'], 'a certificate Secret is patched, never read')
+        }
+        const names = (ChartFixture.Find(docs, 'Role', 'pragmatic-hive-acme-hive-agent-enrolment')!.rules as any[]).filter(rule => rule.resources.includes('configmaps') && rule.resourceNames !== undefined)
+        assert.ok(names.some(rule => rule.resourceNames.includes('pragmatic-hive-names')))
+        const own = ChartFixture.Render(RenderFixture.Connected)
+        assert.equal(secretRules('Role', 'pragmatic-hive-acme-hive-agent-report', own).length, 0, 'own domain: nothing in the sign-in namespace')
+        assert.ok(!secretRules('Role', 'pragmatic-hive-acme-hive-agent-enrolment', own).some(rule => rule.verbs.join() === 'patch'), 'own domain: no certificate patch')
+    })
+
+    it('the agent policy admits its certificate Secrets by name, as kubernetes.io/tls labelled managed-by it, and nothing else', () =>
+    {
+        const docs = ChartFixture.Render(RenderFixture.Relayed)
+        const policy = new AgentPolicy(ChartFixture.Find(docs, 'ValidatingAdmissionPolicy', 'pragmatic-hive-acme-hive-agent')!)
+        const tls = (namespace: string, name: string): any => ({ apiVersion: 'v1', kind: 'Secret', type: 'kubernetes.io/tls', metadata: { name, namespace, labels: { 'app.kubernetes.io/managed-by': 'pragmatic-hive-agent' } } })
+        const consoleName = 'acme-prod.hives.pragmatic-tech.ai-tls'
+        const idpName = 'acme-prod-idp.hives.pragmatic-tech.ai-tls'
+        const secret = (operation: 'CREATE' | 'UPDATE' | 'DELETE', namespace: string, object: any, old: any = null): AdmissionCase => ({ Operation: operation, Group: '', Resource: 'secrets', Namespace: namespace, Object: object, OldObject: old })
+        const consoleSecret = tls('pragmatic-system', consoleName)
+        const idpSecret = tls('pragmatic-idp-acme', idpName)
+        assert.deepEqual(policy.Denials(secret('CREATE', 'pragmatic-system', consoleSecret)), [])
+        assert.deepEqual(policy.Denials(secret('UPDATE', 'pragmatic-system', consoleSecret, consoleSecret)), [])
+        assert.deepEqual(policy.Denials(secret('CREATE', 'pragmatic-idp-acme', idpSecret)), [])
+        const denied = (request: AdmissionCase, why: string): void => assert.ok((policy.Denials(request) ?? []).length > 0, why)
+        denied(secret('DELETE', 'pragmatic-system', null, consoleSecret), 'never deleted')
+        denied(secret('CREATE', 'pragmatic-idp-acme', consoleSecret), 'the console name in the sign-in namespace')
+        denied(secret('CREATE', 'pragmatic-system', idpSecret), 'the sign-in name in the console namespace')
+        denied(secret('CREATE', 'pragmatic-system', tls('pragmatic-system', 'someone-else.hives.pragmatic-tech.ai-tls')), 'another name')
+        denied(secret('CREATE', 'pragmatic-system', AgentPolicy.Changed(consoleSecret, copy => { copy.type = 'Opaque' })), 'not a tls Secret')
+        denied(secret('CREATE', 'pragmatic-system', AgentPolicy.Changed(consoleSecret, copy => { delete copy.metadata.labels })), 'unlabelled')
+        denied(secret('CREATE', 'kube-system', tls('kube-system', consoleName)), 'another namespace')
+        const names = { apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: 'pragmatic-hive-names', namespace: 'pragmatic-system', labels: { 'app.kubernetes.io/managed-by': 'pragmatic-hive-agent' } } }
+        assert.deepEqual(policy.Denials({ Operation: 'CREATE', Group: '', Resource: 'configmaps', Namespace: 'pragmatic-system', Object: names, OldObject: null }), [], 'its names ConfigMap')
+        const ownDomain = new AgentPolicy(ChartFixture.Find(ChartFixture.Render(RenderFixture.Connected), 'ValidatingAdmissionPolicy', 'pragmatic-hive-acme-hive-agent')!)
+        assert.ok((ownDomain.Denials(secret('CREATE', 'pragmatic-system', consoleSecret)) ?? []).length > 0, 'a hive on its own domain writes no certificate Secret')
+    })
+
+    it('the agent gets its ACME directory and tunnel target only on a hive subdomain, and the schema refuses an insecure directory', () =>
+    {
+        const env = (docs: readonly K8sDoc[]): Map<string, string> => new Map((ChartFixture.Find(docs, 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec.containers[0].env as any[]).map(e => [e.name, e.value]))
+        const staging = 'https://acme-staging-v02.api.letsencrypt.org/directory'
+        const set = env(ChartFixture.Render({ ...RenderFixture.Relayed, 'agent.acmeDirectory': staging, 'agent.tunnelTarget': '10.0.0.5:8443' }))
+        assert.equal(set.get('PRAGMATIC_AGENT_ACME_DIRECTORY'), staging)
+        assert.equal(set.get('PRAGMATIC_AGENT_TUNNEL_TARGET'), '10.0.0.5:8443')
+        assert.equal(env(ChartFixture.Render(RenderFixture.Relayed)).has('PRAGMATIC_AGENT_ACME_DIRECTORY'), false, 'unset: Lets Encrypt production')
+        assert.equal(env(ChartFixture.Render({ ...RenderFixture.Connected, 'agent.acmeDirectory': staging })).has('PRAGMATIC_AGENT_ACME_DIRECTORY'), false, 'own domain: no certificates ordered')
+        assert.match(ChartFixture.Refusal({ ...RenderFixture.Relayed, 'agent.acmeDirectory': 'http://acme.example/dir' }), /acmeDirectory/)
+        assert.match(ChartFixture.Refusal({ ...RenderFixture.Relayed, 'agent.tunnelTarget': 'nope' }), /tunnelTarget/)
+    })
+
     it('goldens for the three modes', () =>
     {
         RenderFixture.CheckGolden('connected', ChartFixture.Text(RenderFixture.Connected))
         RenderFixture.CheckGolden('standalone', ChartFixture.Text(RenderFixture.Standalone))
         RenderFixture.CheckGolden('hosted', ChartFixture.Text(RenderFixture.Hosted))
+        RenderFixture.CheckGolden('relayed', ChartFixture.Text(RenderFixture.Relayed))
     })
 })

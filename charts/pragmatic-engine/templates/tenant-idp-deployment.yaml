@@ -134,7 +134,7 @@ spec:
   {{- include "engine.ingressClass" . | nindent 2 }}
   tls:
     - hosts: [{{ include "engine.idpHost" . | quote }}]
-      secretName: {{ $tls }}
+      secretName: {{ include "engine.idpIngressTls" . }}
   rules:
     - host: {{ include "engine.idpHost" . | quote }}
       http:

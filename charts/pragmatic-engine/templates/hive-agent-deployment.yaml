@@ -80,6 +80,15 @@ spec:
             - { name: PRAGMATIC_AGENT_IDP_NAMESPACE, value: {{ include "engine.idpName" . | quote }} }
             - { name: PRAGMATIC_AGENT_IDP_DEPLOYMENT, value: {{ include "engine.idpName" . | quote }} }
             - { name: PRAGMATIC_AGENT_POSTGRES_STATEFULSET, value: pragmatic-postgres }
+            {{- if include "engine.subdomain" . }}
+            # Certificates and tunnel for the hive's names on the platform's hive domain (C5.2).
+            {{- if .Values.agent.acmeDirectory }}
+            - { name: PRAGMATIC_AGENT_ACME_DIRECTORY, value: {{ .Values.agent.acmeDirectory | quote }} }
+            {{- end }}
+            {{- if .Values.agent.tunnelTarget }}
+            - { name: PRAGMATIC_AGENT_TUNNEL_TARGET, value: {{ .Values.agent.tunnelTarget | quote }} }
+            {{- end }}
+            {{- end }}
             {{- if not .Values.hosted }}
             # Pull-only management (C3.4): the console's intent endpoint, the agent's token for it, its own Deployment.
             - { name: PRAGMATIC_AGENT_CONSOLE_INTENT_URL, value: {{ printf "http://%s-internal.%s.svc:7211" (include "engine.consoleName" .) $ns | quote }} }

@@ -267,7 +267,7 @@ spec:
   {{- include "engine.ingressClass" . | nindent 2 }}
   tls:
     - hosts: [{{ .Values.console.host | quote }}]
-      secretName: {{ $tls }}
+      secretName: {{ include "engine.consoleIngressTls" . }}
   rules:
     - host: {{ .Values.console.host | quote }}
       http:

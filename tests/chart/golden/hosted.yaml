@@ -533,6 +533,7 @@ spec:
             - { name: PRAGMATIC_AGENT_IDP_NAMESPACE, value: "pragmatic-idp-acme" }
             - { name: PRAGMATIC_AGENT_IDP_DEPLOYMENT, value: "pragmatic-idp-acme" }
             - { name: PRAGMATIC_AGENT_POSTGRES_STATEFULSET, value: pragmatic-postgres }
+            # Certificates and tunnel for the hive's names on the platform's hive domain (C5.2).
             # Hosted (C5.1, placed by the platform's host agent): the agent enrols itself at level hosted with the one-time
             # code the host agent wrote into the Secret pragmatic-hive-enrolment-code, under the relayed console address.
             - { name: PRAGMATIC_AGENT_HOSTED, value: "true" }
@@ -670,7 +671,7 @@ spec:
             - { name: PRAGMATIC_TENANT_ADMIN_TRUSTED_PROXY, value: "true" }
             - { name: PRAGMATIC_TENANT_ADMIN_DEPLOYMENT, value: "pragmatic-tenant-admin-acme" }
             - { name: PRAGMATIC_TENANT_ADMIN_CONSOLE_HOST, value: "acme-k3xq.hives.pragmatic-tech.ai" }
-            - { name: PRAGMATIC_IDP_BROWSER_BASE_URL, value: "https://idp-acme.acme-k3xq.hives.pragmatic-tech.ai" }
+            - { name: PRAGMATIC_IDP_BROWSER_BASE_URL, value: "https://acme-k3xq-idp.hives.pragmatic-tech.ai" }
             - { name: PRAGMATIC_IDP_BASE_URL, value: "https://pragmatic-idp-acme.pragmatic-idp-acme.svc.cluster.local:9443" }
             - { name: PRAGMATIC_IDP_CA_FILE, value: /idp/ca/ca.crt }
             - { name: PRAGMATIC_IDP_ADMIN_TOKEN_FILE, value: /idp/token/admin-token }
@@ -854,7 +855,7 @@ spec:
               containerPort: 9443
           env:
             - { name: PRAGMATIC_IDP_PORT, value: "9443" }
-            - { name: PRAGMATIC_IDP_BASE_URL, value: "https://idp-acme.acme-k3xq.hives.pragmatic-tech.ai" }
+            - { name: PRAGMATIC_IDP_BASE_URL, value: "https://acme-k3xq-idp.hives.pragmatic-tech.ai" }
             - { name: PRAGMATIC_IDP_INTERNAL_URL, value: "https://pragmatic-idp-acme.pragmatic-idp-acme.svc.cluster.local:9443" }
             - { name: PRAGMATIC_IDP_HOST, value: 0.0.0.0 }
             - { name: PRAGMATIC_IDP_DATA, value: /idp-data }
@@ -1075,7 +1076,7 @@ spec:
   
   tls:
     - hosts: ["acme-k3xq.hives.pragmatic-tech.ai"]
-      secretName: pragmatic-console-tls
+      secretName: acme-k3xq.hives.pragmatic-tech.ai-tls
   rules:
     - host: "acme-k3xq.hives.pragmatic-tech.ai"
       http:
@@ -1107,10 +1108,10 @@ metadata:
 spec:
   
   tls:
-    - hosts: ["idp-acme.acme-k3xq.hives.pragmatic-tech.ai"]
-      secretName: pragmatic-console-tls
+    - hosts: ["acme-k3xq-idp.hives.pragmatic-tech.ai"]
+      secretName: acme-k3xq-idp.hives.pragmatic-tech.ai-tls
   rules:
-    - host: "idp-acme.acme-k3xq.hives.pragmatic-tech.ai"
+    - host: "acme-k3xq-idp.hives.pragmatic-tech.ai"
       http:
         paths:
           - path: /
@@ -1504,7 +1505,7 @@ spec:
             - { name: PRAGMATIC_BOOTSTRAP_HIVE_LABEL, value: "acme-hive" }
             - { name: PRAGMATIC_BOOTSTRAP_CONSOLE_HOST, value: "acme-k3xq.hives.pragmatic-tech.ai" }
             - { name: PRAGMATIC_BOOTSTRAP_BASE_DOMAIN, value: "acme-k3xq.hives.pragmatic-tech.ai" }
-            - { name: PRAGMATIC_BOOTSTRAP_IDP_HOST, value: "idp-acme.acme-k3xq.hives.pragmatic-tech.ai" }
+            - { name: PRAGMATIC_BOOTSTRAP_IDP_HOST, value: "acme-k3xq-idp.hives.pragmatic-tech.ai" }
             - { name: PRAGMATIC_BOOTSTRAP_IDP_INTERNAL_HOST, value: "pragmatic-idp-acme.pragmatic-idp-acme.svc.cluster.local" }
             - { name: PRAGMATIC_BOOTSTRAP_TLS_MODE, value: "self-signed" }
             - { name: PRAGMATIC_BOOTSTRAP_TLS_SECRET, value: "" }
@@ -1570,7 +1571,7 @@ spec:
             - { name: PRAGMATIC_BOOTSTRAP_HIVE_LABEL, value: "acme-hive" }
             - { name: PRAGMATIC_BOOTSTRAP_CONSOLE_HOST, value: "acme-k3xq.hives.pragmatic-tech.ai" }
             - { name: PRAGMATIC_BOOTSTRAP_BASE_DOMAIN, value: "acme-k3xq.hives.pragmatic-tech.ai" }
-            - { name: PRAGMATIC_BOOTSTRAP_IDP_HOST, value: "idp-acme.acme-k3xq.hives.pragmatic-tech.ai" }
+            - { name: PRAGMATIC_BOOTSTRAP_IDP_HOST, value: "acme-k3xq-idp.hives.pragmatic-tech.ai" }
             - { name: PRAGMATIC_BOOTSTRAP_IDP_INTERNAL_HOST, value: "pragmatic-idp-acme.pragmatic-idp-acme.svc.cluster.local" }
             - { name: PRAGMATIC_BOOTSTRAP_TLS_MODE, value: "self-signed" }
             - { name: PRAGMATIC_BOOTSTRAP_TLS_SECRET, value: "" }
@@ -1642,7 +1643,7 @@ spec:
             - name: PRAGMATIC_PREFLIGHT_CONSOLE_HOST
               value: "acme-k3xq.hives.pragmatic-tech.ai"
             - name: PRAGMATIC_PREFLIGHT_IDP_HOST
-              value: "idp-acme.acme-k3xq.hives.pragmatic-tech.ai"
+              value: "acme-k3xq-idp.hives.pragmatic-tech.ai"
             - name: PRAGMATIC_PREFLIGHT_BASE_DOMAIN
               value: "acme-k3xq.hives.pragmatic-tech.ai"
             # azure and aws fetch the cluster's service-account issuer publicly: the workload-identity-issuer check.

@@ -27,7 +27,7 @@ rules:
     verbs: ["create"]
   - apiGroups: [""]
     resources: ["configmaps"]
-    resourceNames: ["pragmatic-hive-enrolment", "pragmatic-hive-intents"]
+    resourceNames: ["pragmatic-hive-enrolment", "pragmatic-hive-intents", "pragmatic-hive-names"]
     verbs: ["get", "update"]
   # The intent lease (C3.4): one agent pod applies intents at a time.
   - apiGroups: ["coordination.k8s.io"]
@@ -37,6 +37,14 @@ rules:
     resources: ["leases"]
     resourceNames: ["pragmatic-hive-agent-intents"]
     verbs: ["get", "update"]
+  {{- if include "engine.subdomain" . }}
+  # The hive's certificate (C5.2): the agent creates the Secret <name>-tls (create is allowed above) and patches only that one; it
+  # never reads a certificate Secret back (its expiry is kept in the ConfigMap pragmatic-hive-names).
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ printf "%s-tls" .Values.console.host | quote }}]
+    verbs: ["patch"]
+  {{- end }}
   - apiGroups: ["apps"]
     resources: ["deployments"]
     resourceNames: [{{ include "engine.consoleName" . | quote }}]
@@ -75,6 +83,16 @@ rules:
     resources: ["deployments"]
     resourceNames: [{{ $idp | quote }}]
     verbs: ["get"]
+  {{- if include "engine.subdomain" . }}
+  # The sign-in service's certificate (C5.2): created, then patched by name only; never read back.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ printf "%s-tls" (include "engine.idpHost" .) | quote }}]
+    verbs: ["patch"]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

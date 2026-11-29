@@ -38,7 +38,20 @@ the hive agent pragmatic-hive-<hive>-agent, all in pragmatic-system.
 
 {{- define "engine.consoleName" -}}pragmatic-tenant-admin-{{ include "engine.tenant" . }}{{- end -}}
 {{- define "engine.idpName" -}}pragmatic-idp-{{ include "engine.tenant" . }}{{- end -}}
-{{- define "engine.idpHost" -}}idp-{{ include "engine.tenant" . }}.{{ include "engine.baseDomain" . }}{{- end -}}
+{{/* Whether the console answers at a name of the platform's hive domain (published, relayed and given a certificate by the platform, C5.2). */}}
+{{- define "engine.subdomain" -}}{{ if or (eq .Values.console.address "hive-subdomain") (eq .Values.console.address "relayed-hive-subdomain") }}true{{ end }}{{- end -}}
+{{/* The sign-in service's host: on the hive domain one label next to the console's (<label>-idp.hives.pragmatic-tech.ai), else idp-<tenant>.<baseDomain>. */}}
+{{- define "engine.idpHost" -}}
+{{- if include "engine.subdomain" . -}}
+{{- $parts := splitList "." .Values.console.host -}}
+{{- if lt (len $parts) 3 -}}
+{{- fail "a hive subdomain console.host is <label>.hives.pragmatic-tech.ai" -}}
+{{- end -}}
+{{- printf "%s-idp.%s" (first $parts) (join "." (rest $parts)) -}}
+{{- else -}}
+idp-{{ include "engine.tenant" . }}.{{ include "engine.baseDomain" . }}
+{{- end -}}
+{{- end -}}
 {{- define "engine.idpInternalHost" -}}{{ include "engine.idpName" . }}.{{ include "engine.idpName" . }}.svc.cluster.local{{- end -}}
 {{- define "engine.idpInternalUrl" -}}https://{{ include "engine.idpInternalHost" . }}:9443{{- end -}}
 {{- define "engine.idpBrowserUrl" -}}https://{{ include "engine.idpHost" . }}{{ include "engine.portSuffix" . }}{{- end -}}
@@ -51,6 +64,16 @@ pragmatic-console-tls
 {{- else -}}
 {{- required "tls.mode=secret needs tls.secretName (a kubernetes.io/tls Secret in pragmatic-system), or install with --set tls.mode=self-signed" .Values.tls.secretName -}}
 {{- end -}}
+{{- end -}}
+
+{{/* The Secrets the ingresses name for their certificates. On a hive subdomain the hive agent orders them from the CA and writes
+     <name>-tls (the console's in pragmatic-system, the sign-in service's in its own namespace); until one exists the ingress
+     controller serves its default certificate. Elsewhere: the operator's Secret or the minted one. */}}
+{{- define "engine.consoleIngressTls" -}}
+{{- if include "engine.subdomain" . -}}{{ .Values.console.host }}-tls{{- else -}}{{ include "engine.consoleTlsSecret" . }}{{- end -}}
+{{- end -}}
+{{- define "engine.idpIngressTls" -}}
+{{- if include "engine.subdomain" . -}}{{ include "engine.idpHost" . }}-tls{{- else -}}{{ include "engine.consoleTlsSecret" . }}{{- end -}}
 {{- end -}}
 
 {{/* The release's images (files/images.json, baked by tools/chart-build.ts): { "<app>": { "repository", "digest" } }. */}}
