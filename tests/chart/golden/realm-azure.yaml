@@ -311,6 +311,27 @@ rules:
     resources: ["tokenreviews"]
     verbs: ["create"]
 ---
+# Source: pragmatic-engine/templates/hive-agent-rbac.yaml
+# The image proxy's pull secret (C3.5): the agent writes `pragmatic-registry` into the engine's namespace, the sign-in service's and
+# every environment's (pragmatic-env-<name>, namespaces that do not exist yet when the chart installs). A create cannot be
+# limited to a namespace by name, so it is cluster-wide; what the agent may create there is fenced by its admission policy
+# (exactly that Secret, a dockerconfigjson, in those namespaces). It patches that one Secret by name and never reads, lists,
+# updates or deletes any Secret through this role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pragmatic-hive-agent-registry
+  labels:
+    pragmatic/hive: acme-hive
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["pragmatic-registry"]
+    verbs: ["patch"]
+---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 # The console's access, as the platform's console install grants it: it creates and deletes its own hive's environment
 # namespaces and binds its environment role inside them (fenced by the admission policy below), configures the engine's
@@ -384,6 +405,22 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: pragmatic-hive-agent-reporter
+subjects:
+  - kind: ServiceAccount
+    name: pragmatic-hive-acme-hive-agent
+    namespace: pragmatic-system
+---
+# Source: pragmatic-engine/templates/hive-agent-rbac.yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: pragmatic-hive-acme-hive-agent-registry
+  labels:
+    pragmatic/hive: acme-hive
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pragmatic-hive-agent-registry
 subjects:
   - kind: ServiceAccount
     name: pragmatic-hive-acme-hive-agent
@@ -734,6 +771,8 @@ spec:
         app.kubernetes.io/managed-by: pragmatic-tenant-admin
         component.pragmatic-tech.ai/pragmatic-hive-agent: agent
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       serviceAccountName: pragmatic-hive-acme-hive-agent
       enableServiceLinks: false
       securityContext:
@@ -854,6 +893,8 @@ spec:
         app.kubernetes.io/managed-by: pragmatic-tenant-admin
         component.pragmatic-tech.ai/pragmatic-tenant-admin: tenant-admin
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       serviceAccountName: pragmatic-tenant-admin-acme
       enableServiceLinks: false
       securityContext:
@@ -1082,6 +1123,8 @@ spec:
         app.kubernetes.io/managed-by: pragmatic-tenant-admin
         component.pragmatic-tech.ai/pragmatic-tenant-idp: idp
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       serviceAccountName: pragmatic-idp-acme
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -1223,6 +1266,8 @@ spec:
       annotations:
         pragmatic-tech.ai/applications-hash: "1cbe0456ca58090cab2fd66d9cefd139dbd6e308bf99036a0162a03a0637aaa9"
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60
@@ -1375,6 +1420,8 @@ spec:
 # The hive agent's admission fence (C3.4, "place, never look", enforced in the cluster, not promised), on the agent's
 # service account only. It may change exactly two kinds of object:
 #   - its own Secret, ConfigMaps and Lease in this namespace (by name, labelled managed-by pragmatic-hive-agent);
+#   - the image proxy's pull Secret (C3.5): `pragmatic-registry`, a kubernetes.io/dockerconfigjson labelled managed-by pragmatic-hive-agent,
+#     in this namespace, the sign-in service's and the environments' (pragmatic-env-*), never deleted;
 #   - the engine's four workloads (by name, in this namespace and the sign-in service's), UPDATE only, both before and after
 #     managed by the agent, the console or the chart, with every container and init container a release image by digest
 #     (ghcr.io or registry.pragmatic-tech.ai, organisation pragmatic-tech-ai), and nothing but the images changed: the pod
@@ -1409,14 +1456,18 @@ spec:
       expression: >-
         request.namespace == 'pragmatic-system' && request.resource.resource in ['secrets', 'configmaps', 'leases']
         && variables.target.metadata.name in ['pragmatic-hive-identity', 'pragmatic-hive-enrolment', 'pragmatic-hive-intents', 'pragmatic-hive-agent-intents', 'pragmatic-hive-names']
+    - name: registry
+      expression: >-
+        request.resource.resource == 'secrets' && variables.target.metadata.name == 'pragmatic-registry'
+        && (request.namespace in ['pragmatic-system', 'pragmatic-idp-acme'] || request.namespace.startsWith('pragmatic-env-'))
     - name: workload
       expression: >-
         request.resource.group == 'apps' && ((request.resource.resource == 'deployments' && ((request.namespace == 'pragmatic-system' && variables.target.metadata.name in ['pragmatic-tenant-admin-acme', 'pragmatic-hive-acme-hive-agent'])
         || (request.namespace == 'pragmatic-idp-acme' && variables.target.metadata.name == 'pragmatic-idp-acme')))
         || (request.resource.resource == 'statefulsets' && request.namespace == 'pragmatic-system' && variables.target.metadata.name == 'pragmatic-postgres'))
   validations:
-    - expression: "variables.own || variables.workload"
-      message: "The hive agent may only change its own Secret, ConfigMaps and Lease, and the engine's own workloads."
+    - expression: "variables.own || variables.workload || variables.registry"
+      message: "The hive agent may only change its own Secret, ConfigMaps and Lease, the image pull Secret, and the engine's own workloads."
     - expression: >-
         !variables.own || (request.operation != 'DELETE' && has(object.metadata.labels) && 'app.kubernetes.io/managed-by' in object.metadata.labels
         && object.metadata.labels['app.kubernetes.io/managed-by'] == 'pragmatic-hive-agent')
@@ -1425,6 +1476,10 @@ spec:
         !variables.own || request.resource.resource != 'secrets' || request.operation == 'DELETE'
         || (has(object.type) && object.type == 'Opaque' && (!has(object.metadata.annotations) || !('kubernetes.io/service-account.name' in object.metadata.annotations)))
       message: "The hive agent's own Secret is Opaque: never a service-account token."
+    - expression: >-
+        !variables.registry || (request.operation != 'DELETE' && has(object.type) && object.type == 'kubernetes.io/dockerconfigjson' && has(object.metadata.labels)
+        && 'app.kubernetes.io/managed-by' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/managed-by'] == 'pragmatic-hive-agent')
+      message: "The hive agent writes the image pull Secret as kubernetes.io/dockerconfigjson labelled managed-by pragmatic-hive-agent, and never deletes it."
     - expression: "!variables.workload || request.operation == 'UPDATE'"
       message: "The hive agent never creates or deletes a workload: it only moves the engine's own."
     - expression: >-

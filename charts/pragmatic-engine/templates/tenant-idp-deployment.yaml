@@ -38,6 +38,10 @@ spec:
         pragmatic/app: {{ $name }}
         {{- include "engine.componentLabels" (dict "component" "pragmatic-tenant-idp" "container" "idp") | nindent 8 }}
     spec:
+      {{- if not (include "engine.standalone" .) }}
+      imagePullSecrets:
+        - name: {{ include "engine.pullSecretName" . }}
+      {{- end }}
       serviceAccountName: {{ $name }}
       automountServiceAccountToken: false
       enableServiceLinks: false

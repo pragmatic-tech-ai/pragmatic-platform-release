@@ -46,6 +46,10 @@ spec:
       annotations:
         pragmatic-tech.ai/applications-hash: {{ include (print $.Template.BasePath "/postgres-applications-configmap.yaml") . | sha256sum | quote }}
     spec:
+      {{- if not (include "engine.standalone" .) }}
+      imagePullSecrets:
+        - name: {{ include "engine.pullSecretName" . }}
+      {{- end }}
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60

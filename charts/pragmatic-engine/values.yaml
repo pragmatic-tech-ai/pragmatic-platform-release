@@ -69,6 +69,10 @@ trustRoot:
 images:
   # A mirror may replace the registry. The repositories and digests are the release's, baked into the chart
   # (files/images.json, written by tools/chart-build.ts): no value can change them.
+  # The install pulls from here (ghcr.io: a hive that has not enrolled has no pull grant). Once the hive is enrolled its agent
+  # moves the engine's images to the platform's image proxy, registry.pragmatic-tech.ai, by the same digests, and keeps the
+  # pull secret `pragmatic-registry` current in pragmatic-system, the sign-in service's namespace and every environment's. Every
+  # workload lists that secret already (a pod pulls without it while it is absent); a standalone engine lists none.
   registry: ghcr.io
 
 agent:

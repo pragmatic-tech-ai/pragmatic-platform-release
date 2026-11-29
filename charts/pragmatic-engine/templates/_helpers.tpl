@@ -11,6 +11,12 @@ the hive agent pragmatic-hive-<hive>-agent, all in pragmatic-system.
 {{- .Release.Namespace -}}
 {{- end -}}
 
+{{/* The image proxy's pull secret (C3.5): the hive agent writes it, from the platform's grant, into this namespace, the sign-in
+     service's and every environment's once the hive is enrolled. Every long-running workload lists it; the reference is
+     optional in effect (a pod whose pull secret is missing pulls without it), so it is fine absent at install and for a hive
+     that never enrols. A standalone engine never talks to the platform and lists none. */}}
+{{- define "engine.pullSecretName" -}}pragmatic-registry{{- end -}}
+
 {{- define "engine.tenant" -}}{{ .Values.tenant.id }}{{- end -}}
 {{- define "engine.tenantName" -}}{{ default .Values.tenant.id .Values.tenant.name }}{{- end -}}
 {{- define "engine.hive" -}}{{ default (printf "%s-hive" .Values.tenant.id) .Values.hive.id }}{{- end -}}

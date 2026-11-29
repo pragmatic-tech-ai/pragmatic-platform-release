@@ -510,6 +510,8 @@ spec:
         app.kubernetes.io/managed-by: pragmatic-tenant-admin
         component.pragmatic-tech.ai/pragmatic-hive-agent: agent
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       serviceAccountName: pragmatic-hive-acme-hive-agent
       enableServiceLinks: false
       securityContext:
@@ -619,6 +621,8 @@ spec:
         app.kubernetes.io/managed-by: pragmatic-tenant-admin
         component.pragmatic-tech.ai/pragmatic-tenant-admin: tenant-admin
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       serviceAccountName: pragmatic-tenant-admin-acme
       enableServiceLinks: false
       securityContext:
@@ -837,6 +841,8 @@ spec:
         app.kubernetes.io/managed-by: pragmatic-tenant-admin
         component.pragmatic-tech.ai/pragmatic-tenant-idp: idp
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       serviceAccountName: pragmatic-idp-acme
       automountServiceAccountToken: false
       enableServiceLinks: false
@@ -974,6 +980,8 @@ spec:
       annotations:
         pragmatic-tech.ai/applications-hash: "1cbe0456ca58090cab2fd66d9cefd139dbd6e308bf99036a0162a03a0637aaa9"
     spec:
+      imagePullSecrets:
+        - name: pragmatic-registry
       automountServiceAccountToken: false
       enableServiceLinks: false
       terminationGracePeriodSeconds: 60

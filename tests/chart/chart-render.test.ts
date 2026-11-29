@@ -168,6 +168,56 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.match(consoleEnv.PRAGMATIC_TENANT_ADMIN_ENV_SERVER_IMAGE, /^ghcr\.io\/pragmatic-tech-ai\/pragmatic-env-server@sha256:[0-9a-f]{64}$/)
     })
 
+    it('pull secret referenced on every workload', () =>
+    {
+        for (const values of [RenderFixture.Connected, RenderFixture.Relayed, RenderFixture.Hosted])
+        {
+            const workloads = ChartFixture.Render(values).filter(d => ['Deployment', 'StatefulSet'].includes(d.kind))
+            assert.equal(workloads.length, 4)
+            for (const workload of workloads)
+            {
+                assert.deepEqual(workload.spec.template.spec.imagePullSecrets, [{ name: 'pragmatic-registry' }], workload.kind + '/' + workload.metadata.name)
+            }
+        }
+    })
+
+    it('standalone references none', () =>
+    {
+        const text = ChartFixture.Text(RenderFixture.Standalone)
+        const docs = ChartFixture.Render(RenderFixture.Standalone)
+        assert.equal(docs.filter(d => ['Deployment', 'StatefulSet'].includes(d.kind)).length, 3)
+        for (const workload of docs.filter(d => ['Deployment', 'StatefulSet'].includes(d.kind)))
+        {
+            assert.equal(workload.spec.template.spec.imagePullSecrets, undefined, workload.metadata.name)
+        }
+        assert.doesNotMatch(text, /imagePullSecrets/)
+        assert.doesNotMatch(text, /pragmatic-registry/)
+        assert.equal(ChartFixture.Find(docs, 'ClusterRole', 'pragmatic-hive-agent-registry'), undefined)
+    })
+
+    it('the agent may write only the image pull secret, in the engine, sign-in and environment namespaces', () =>
+    {
+        const docs = ChartFixture.Render(RenderFixture.Connected)
+        const policy = new AgentPolicy(ChartFixture.Find(docs, 'ValidatingAdmissionPolicy', 'pragmatic-hive-acme-hive-agent')!)
+        const secret = (namespace: string, name = 'pragmatic-registry', type = 'kubernetes.io/dockerconfigjson', managed = true): any => ({
+            apiVersion: 'v1', kind: 'Secret', type, metadata: { name, namespace, labels: managed ? { 'app.kubernetes.io/managed-by': 'pragmatic-hive-agent' } : {} },
+        })
+        const write = (operation: 'CREATE' | 'UPDATE' | 'DELETE', object: any): AdmissionCase =>
+            ({ Operation: operation, Group: '', Resource: 'secrets', Namespace: object.metadata.namespace, Object: operation === 'DELETE' ? null : object, OldObject: operation === 'CREATE' ? null : object })
+        for (const namespace of ['pragmatic-system', 'pragmatic-idp-acme', 'pragmatic-env-prod', 'pragmatic-env-sales-eu'])
+        {
+            assert.deepEqual(policy.Denials(write('CREATE', secret(namespace))), [], 'create in ' + namespace)
+            assert.deepEqual(policy.Denials(write('UPDATE', secret(namespace))), [], 'patch in ' + namespace)
+            assert.ok((policy.Denials(write('DELETE', secret(namespace))) ?? []).length > 0, 'never deleted in ' + namespace)
+        }
+        assert.ok((policy.Denials(write('CREATE', secret('kube-system'))) ?? []).length > 0, 'another namespace')
+        assert.ok((policy.Denials(write('CREATE', secret('pragmatic-environment'))) ?? []).length > 0, 'a namespace that only looks like an environment')
+        assert.ok((policy.Denials(write('CREATE', secret('pragmatic-env-prod', 'database-url'))) ?? []).length > 0, 'another Secret name')
+        assert.ok((policy.Denials(write('CREATE', secret('pragmatic-env-prod', 'pragmatic-registry', 'Opaque'))) ?? []).length > 0, 'another type')
+        assert.ok((policy.Denials(write('CREATE', secret('pragmatic-env-prod', 'pragmatic-registry', 'kubernetes.io/service-account-token'))) ?? []).length > 0, 'a service-account token')
+        assert.ok((policy.Denials(write('CREATE', secret('pragmatic-env-prod', 'pragmatic-registry', 'kubernetes.io/dockerconfigjson', false))) ?? []).length > 0, 'unlabelled')
+    })
+
     it('mounts only the Secrets the bootstrap mints, in their namespaces', () =>
     {
         for (const values of [RenderFixture.Connected, RenderFixture.Standalone])
@@ -539,12 +589,21 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         const bound = docs.filter(d => ['RoleBinding', 'ClusterRoleBinding'].includes(d.kind) && (d.subjects as any[]).some(subject => subject.kind === 'ServiceAccount' && subject.name === agent))
         const roles = bound.map(binding => docs.find(d => d.kind === binding.roleRef.kind && d.metadata.name === binding.roleRef.name && (binding.kind === 'ClusterRoleBinding' || d.metadata.namespace === binding.metadata.namespace))!)
         assert.ok(roles.every(role => role !== undefined), 'every binding names a rendered role')
-        const secretRules = roles.flatMap(role => (role.rules as any[]).filter(rule => (rule.resources as string[]).includes('secrets')).map(rule => ({ kind: role.kind, rule })))
+        const secretRules = roles.flatMap(role => (role.rules as any[]).filter(rule => (rule.resources as string[]).includes('secrets')).map(rule => ({ kind: role.kind, name: role.metadata.name, rule })))
         assert.ok(secretRules.length > 0)
-        for (const { kind, rule } of secretRules)
+        for (const { kind, name, rule } of secretRules)
         {
+            if (kind === 'ClusterRole')
+            {
+                // The one cluster-wide Secret rule is the image proxy's pull secret (C3.5): create anywhere (the admission policy fences
+                // it to that Secret in the engine, sign-in and environment namespaces), patch that one by name, no read.
+                assert.equal(name, 'pragmatic-hive-agent-registry', 'no other cluster-wide Secret access')
+                assert.ok(JSON.stringify(rule) === JSON.stringify({ apiGroups: [''], resources: ['secrets'], verbs: ['create'] })
+                    || JSON.stringify(rule) === JSON.stringify({ apiGroups: [''], resources: ['secrets'], resourceNames: ['pragmatic-registry'], verbs: ['patch'] }), JSON.stringify(rule))
+                continue
+            }
             assert.equal(kind, 'Role', 'no cluster-wide Secret access')
-            const reads = (rule.verbs as string[]).filter(verb => verb !== 'create')
+            const reads = (rule.verbs as string[]).filter(verb => !['create', 'patch'].includes(verb))
             if (reads.length > 0)
             {
                 assert.deepEqual(rule.resourceNames, ['pragmatic-hive-identity'])

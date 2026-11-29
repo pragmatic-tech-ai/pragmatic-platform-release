@@ -51,6 +51,10 @@ spec:
         pragmatic/app: {{ $name }}
         {{- include "engine.componentLabels" (dict "component" "pragmatic-tenant-admin" "container" "tenant-admin") | nindent 8 }}
     spec:
+      {{- if not (include "engine.standalone" .) }}
+      imagePullSecrets:
+        - name: {{ include "engine.pullSecretName" . }}
+      {{- end }}
       serviceAccountName: {{ $name }}
       enableServiceLinks: false
       securityContext:

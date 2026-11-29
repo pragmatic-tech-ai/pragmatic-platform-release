@@ -13,6 +13,8 @@
 # The hive agent's admission fence (C3.4, "place, never look", enforced in the cluster, not promised), on the agent's
 # service account only. It may change exactly two kinds of object:
 #   - its own Secret, ConfigMaps and Lease in this namespace (by name, labelled managed-by pragmatic-hive-agent);
+#   - the image proxy's pull Secret (C3.5): `pragmatic-registry`, a kubernetes.io/dockerconfigjson labelled managed-by pragmatic-hive-agent,
+#     in this namespace, the sign-in service's and the environments' (pragmatic-env-*), never deleted;
 #   - the engine's four workloads (by name, in this namespace and the sign-in service's), UPDATE only, both before and after
 #     managed by the agent, the console or the chart, with every container and init container a release image by digest
 #     (ghcr.io or registry.pragmatic-tech.ai, organisation pragmatic-tech-ai), and nothing but the images changed: the pod
@@ -47,6 +49,10 @@ spec:
       expression: >-
         request.namespace == '{{ $ns }}' && request.resource.resource in ['secrets', 'configmaps', 'leases']
         && variables.target.metadata.name in ['pragmatic-hive-identity', 'pragmatic-hive-enrolment', 'pragmatic-hive-intents', 'pragmatic-hive-agent-intents', 'pragmatic-hive-names']
+    - name: registry
+      expression: >-
+        request.resource.resource == 'secrets' && variables.target.metadata.name == '{{ include "engine.pullSecretName" . }}'
+        && (request.namespace in ['{{ $ns }}', '{{ $idp }}'] || request.namespace.startsWith('pragmatic-env-'))
     {{- if include "engine.subdomain" . }}
     # The hive's two certificate Secrets (C5.2), by name, in the console's and the sign-in service's namespaces.
     - name: tls
@@ -60,8 +66,8 @@ spec:
         || (request.namespace == '{{ $idp }}' && variables.target.metadata.name == '{{ $idp }}')))
         || (request.resource.resource == 'statefulsets' && request.namespace == '{{ $ns }}' && variables.target.metadata.name == 'pragmatic-postgres'))
   validations:
-    - expression: "variables.own || variables.workload{{ if include "engine.subdomain" . }} || variables.tls{{ end }}"
-      message: "The hive agent may only change its own Secret, ConfigMaps and Lease, and the engine's own workloads."
+    - expression: "variables.own || variables.workload || variables.registry{{ if include "engine.subdomain" . }} || variables.tls{{ end }}"
+      message: "The hive agent may only change its own Secret, ConfigMaps and Lease, the image pull Secret, and the engine's own workloads."
     - expression: >-
         !variables.own || (request.operation != 'DELETE' && has(object.metadata.labels) && 'app.kubernetes.io/managed-by' in object.metadata.labels
         && object.metadata.labels['app.kubernetes.io/managed-by'] == 'pragmatic-hive-agent')
@@ -76,6 +82,10 @@ spec:
         && 'app.kubernetes.io/managed-by' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/managed-by'] == 'pragmatic-hive-agent')
       message: "The hive agent writes its certificate Secrets as kubernetes.io/tls labelled managed-by pragmatic-hive-agent, and never deletes them."
     {{- end }}
+    - expression: >-
+        !variables.registry || (request.operation != 'DELETE' && has(object.type) && object.type == 'kubernetes.io/dockerconfigjson' && has(object.metadata.labels)
+        && 'app.kubernetes.io/managed-by' in object.metadata.labels && object.metadata.labels['app.kubernetes.io/managed-by'] == 'pragmatic-hive-agent')
+      message: "The hive agent writes the image pull Secret as kubernetes.io/dockerconfigjson labelled managed-by pragmatic-hive-agent, and never deletes it."
     - expression: "!variables.workload || request.operation == 'UPDATE'"
       message: "The hive agent never creates or deletes a workload: it only moves the engine's own."
     - expression: >-

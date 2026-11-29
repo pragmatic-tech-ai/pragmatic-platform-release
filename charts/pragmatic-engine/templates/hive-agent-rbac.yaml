@@ -136,4 +136,39 @@ subjects:
   - kind: ServiceAccount
     name: {{ $name }}
     namespace: {{ $ns }}
+---
+# The image proxy's pull secret (C3.5): the agent writes `pragmatic-registry` into the engine's namespace, the sign-in service's and
+# every environment's (pragmatic-env-<name>, namespaces that do not exist yet when the chart installs). A create cannot be
+# limited to a namespace by name, so it is cluster-wide; what the agent may create there is fenced by its admission policy
+# (exactly that Secret, a dockerconfigjson, in those namespaces). It patches that one Secret by name and never reads, lists,
+# updates or deletes any Secret through this role.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: pragmatic-hive-agent-registry
+  labels:
+    {{- include "engine.hiveLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ include "engine.pullSecretName" . | quote }}]
+    verbs: ["patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}-registry
+  labels:
+    {{- include "engine.hiveLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: pragmatic-hive-agent-registry
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $ns }}
 {{- end }}

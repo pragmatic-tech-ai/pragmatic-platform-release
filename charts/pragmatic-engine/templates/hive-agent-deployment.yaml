@@ -55,6 +55,10 @@ spec:
         pragmatic/app: {{ $name }}
         {{- include "engine.componentLabels" (dict "component" "pragmatic-hive-agent" "container" "agent") | nindent 8 }}
     spec:
+      {{- if not (include "engine.standalone" .) }}
+      imagePullSecrets:
+        - name: {{ include "engine.pullSecretName" . }}
+      {{- end }}
       serviceAccountName: {{ $name }}
       enableServiceLinks: false
       securityContext:
