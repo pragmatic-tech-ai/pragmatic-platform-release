@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "version": "0.1.0-early.26",
+  "version": "0.1.0-early.27",
   "components": {
-    "pragmatic-platform-admin": { "repository": "pragmatic-tech-ai/pragmatic-platform-admin", "version": "0.1.15", "digest": "sha256:ed0065f08b54fb63c1a3c6ebad15f66572b621363e766bf8bd0e60b9075c5a3e" },
-    "pragmatic-platform-edge": { "repository": "pragmatic-tech-ai/pragmatic-platform-edge", "version": "0.1.7", "digest": "sha256:e049b99177942b348c16d1373cc75d9037fd99f0a072ccb33341ff22733dfd6e" },
+    "pragmatic-platform-admin": { "repository": "pragmatic-tech-ai/pragmatic-platform-admin", "version": "0.1.16", "digest": "sha256:4f7104bdf8f21590006e2c131a401e314ed78fd8114f7b608e5a21007cec51d3" },
+    "pragmatic-platform-edge": { "repository": "pragmatic-tech-ai/pragmatic-platform-edge", "version": "0.1.8", "digest": "sha256:c7eea832f9f0c8890c43277fd4c289fb639dc9e00d69372ae65e5775892e23e3" },
     "pragmatic-env-server": { "repository": "pragmatic-tech-ai/pragmatic-env-server", "version": "0.1.4", "digest": "sha256:ab2dffa13e1cc0742b900f73a2bf2f1b1c0eb0d8c1223fbb5e61ddf278efc062" },
     "pragmatic-env-gateway": { "repository": "pragmatic-tech-ai/pragmatic-env-gateway", "version": "0.1.2", "digest": "sha256:0a5f101e3755815565d790ce0690cb28dcc2e2f8d41fb84ee640482b36d0f32e" },
-    "pragmatic-hive-agent": { "repository": "pragmatic-tech-ai/pragmatic-hive-agent", "version": "0.1.16", "digest": "sha256:6c886de3d74f05888bdf223a82300de57ce1b9cd8ae929a7f029f065f3fb294b" },
+    "pragmatic-hive-agent": { "repository": "pragmatic-tech-ai/pragmatic-hive-agent", "version": "0.1.18", "digest": "sha256:6fe3f67e3d27c292e6ce7e0f0955d81bf52a72ebd423c78f8a5b12c4e2870fb0" },
     "pragmatic-tenant-admin": { "repository": "pragmatic-tech-ai/pragmatic-tenant-admin", "version": "0.1.13", "digest": "sha256:201ba21956981414aa42803fc3307a83c7bee4034f1cb56e63bfcdc493f9dc32" },
     "pragmatic-tenant-idp": { "repository": "pragmatic-tech-ai/pragmatic-tenant-idp", "version": "0.2.9", "digest": "sha256:4f191f973e79c2349ab1cde9670e09fc910e0f8e36dc53192edcb28e340bf184" },
     "pragmatic-ui-unpack": { "repository": "pragmatic-tech-ai/pragmatic-ui-unpack", "version": "0.1.2", "digest": "sha256:8a06aa270136cea20a54e5332289754b004ae0b859fbfba9955828016d5eadfa" },
