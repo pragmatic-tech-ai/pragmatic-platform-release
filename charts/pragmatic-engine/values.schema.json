@@ -106,7 +106,8 @@
       "additionalProperties": false,
       "required": ["registry"],
       "properties": {
-        "registry": { "type": "string", "pattern": "^[a-z0-9.-]+(:[0-9]+)?$" }
+        "registry": { "type": "string", "pattern": "^[a-z0-9.-]+(:[0-9]+)?$" },
+        "proxyRegistry": { "type": "string", "pattern": "^([a-z0-9.-]+(:[0-9]+)?)?$" }
       }
     },
     "agent": {

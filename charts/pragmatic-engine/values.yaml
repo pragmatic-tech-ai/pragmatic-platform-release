@@ -74,6 +74,9 @@ images:
   # pull secret `pragmatic-registry` current in pragmatic-system, the sign-in service's namespace and every environment's. Every
   # workload lists that secret already (a pod pulls without it while it is absent); a standalone engine lists none.
   registry: ghcr.io
+  # The image proxy host the console re-points environment images to (by the same digests) once the hive is enrolled and holds
+  # the pull secret above. A connected engine only (a standalone engine never sets it). Empty disables: environments stay on `registry`.
+  proxyRegistry: registry.pragmatic-tech.ai
 
 agent:
   # The platform's agent channel (level connected only).

@@ -821,6 +821,19 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.match(ChartFixture.Refusal({ ...RenderFixture.Relayed, 'agent.tunnelTarget': 'nope' }), /tunnelTarget/)
     })
 
+    it('a connected engine passes the image proxy host to its environments; a standalone engine does not (C3.5)', () =>
+    {
+        const proxy = (values: Record<string, string>): string | undefined =>
+            (ChartFixture.Find(ChartFixture.Render(values), 'Deployment', 'pragmatic-tenant-admin-acme')!.spec.template.spec.containers[0].env as any[])
+                .find(e => e.name === 'PRAGMATIC_TENANT_ADMIN_IMAGE_REGISTRY')?.value
+        for (const values of [RenderFixture.Connected, RenderFixture.Relayed, RenderFixture.Hosted])
+        {
+            assert.equal(proxy(values), 'registry.pragmatic-tech.ai')
+        }
+        assert.equal(proxy(RenderFixture.Standalone), undefined)
+        assert.equal(proxy({ ...RenderFixture.Connected, 'images.proxyRegistry': '' }), undefined, 'an empty value disables it')
+    })
+
     it('goldens for the three modes', () =>
     {
         RenderFixture.CheckGolden('connected', ChartFixture.Text(RenderFixture.Connected))
