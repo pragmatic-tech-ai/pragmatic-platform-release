@@ -435,6 +435,8 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
             && JSON.stringify(rule.verbs) === JSON.stringify(['get', 'update', 'patch'])) === false, 'the old two-name rule is gone')
         assert.ok((configuration.rules as any[]).some(rule => rule.resources.includes('secrets') && JSON.stringify(rule.resourceNames) === JSON.stringify(['pragmatic-console-tls', 'pragmatic-tls-dev-ca', 'pragmatic-tls-dev-ca-key'])
             && JSON.stringify(rule.verbs) === JSON.stringify(['get', 'update', 'patch'])), 'the ingress-certificate renewal')
+        assert.ok((configuration.rules as any[]).some(rule => rule.resources.includes('secrets') && JSON.stringify(rule.resourceNames) === JSON.stringify(['pragmatic-registry'])
+            && JSON.stringify(rule.verbs) === JSON.stringify(['get'])), 'the console reads the proxy pull secret to copy it into a new environment namespace (get only)')
         const consoleRole = ChartFixture.Find(docs, 'ClusterRole', 'pragmatic-tenant-admin-acme')!
         assert.ok((consoleRole.rules as any[]).some(rule => rule.resources.includes('tokenreviews') && JSON.stringify(rule.verbs) === JSON.stringify(['create'])))
         const agentPod = ChartFixture.Find(docs, 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec

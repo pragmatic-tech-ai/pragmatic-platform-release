@@ -338,6 +338,12 @@ rules:
     resources: ["deployments"]
     resourceNames: ["pragmatic-hive-acme-hive-agent", "pragmatic-tenant-admin-acme"]
     verbs: ["get", "patch"]
+  # The image-proxy pull secret (C3.5): the console copies it into a new environment namespace before the workload starts,
+  # so the env server can pull through the proxy ahead of the agent keeper seeding it.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["pragmatic-registry"]
+    verbs: ["get"]
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1

@@ -99,6 +99,12 @@ rules:
     resources: ["deployments"]
     resourceNames: [{{ include "engine.agentName" . | quote }}, {{ $name | quote }}]
     verbs: ["get", "patch"]
+  # The image-proxy pull secret (C3.5): the console copies it into a new environment namespace before the workload starts,
+  # so the env server can pull through the proxy ahead of the agent keeper seeding it.
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["pragmatic-registry"]
+    verbs: ["get"]
   {{- if not .Values.hosted }}
   # The ingress-certificate rotation intent (C3.4): the console renews its TLS Secret, signed by the dev CA of a self-signed
   # engine (its key in its own Secret, read by the console only).
