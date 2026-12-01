@@ -709,7 +709,6 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.equal((agent.volumes as any[]).some(v => v.name === 'agent-token'), false)
         assert.match(String(ChartFixture.Find(docs, 'ConfigMap', 'pragmatic-hive-agent-trust-root')?.data?.['platform.pub.pem']), /^-----BEGIN PUBLIC KEY-----/)
         assert.ok(ChartFixture.Find(docs, 'Service', 'pragmatic-hive-agent-internal'), 'the console reaches the relay through the internal Service')
-        assert.equal(ChartFixture.Find(docs, 'NetworkPolicy', 'pragmatic-hive-agent-internal'), undefined)
         assert.equal(ChartFixture.Find(docs, 'ClusterRole', 'pragmatic-hive-agent-reporter'), undefined)
         const connectedAgent = ChartFixture.Find(ChartFixture.Render(RenderFixture.Connected), 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec
         assert.equal((connectedAgent.containers[0].env as any[]).some(e => e.name === 'PRAGMATIC_AGENT_HOSTED'), false)

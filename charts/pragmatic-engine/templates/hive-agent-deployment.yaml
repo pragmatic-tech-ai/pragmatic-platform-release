@@ -4,7 +4,8 @@
 # The hive agent (level connected): it generates the hive's key in the cluster, serves the console's internal enrolment
 # API on 7210 (only the console's pods reach it: hive-agent-networkpolicy.yaml) and, once enrolled, reports over the signed
 # agent channel (C3.3). Hosted hives (set by the host agent, C5.1) enrol themselves with the host agent's one-time code
-# (Secret pragmatic-hive-enrolment-code), serve no internal API and bind it to cluster-admin; otherwise it gets the placer role
+# (Secret pragmatic-hive-enrolment-code), serve only the console-advert signing relay on 7210 (reached by the console only: TokenReview, audience
+# pragmatic-hive-agent, plus the NetworkPolicy) and bind it to cluster-admin; otherwise it gets the placer role
 # (hive-agent-placer-clusterrole.yaml: place, never look) fenced by the admission policy (hive-agent-admission-policy.yaml),
 # and the narrow Roles of hive-agent-rbac.yaml. Enrolled and Delegated agents apply pulled intents (C3.4): engine components
 # themselves, environments through the console's internal endpoint on 7211 with a token for audience pragmatic-tenant-admin.
@@ -149,7 +150,8 @@ metadata:
 data:
   platform.pub.pem: {{ .Values.agent.trustRoot.publicKey | quote }}
 ---
-# The agent's internal enrolment API (C3.3): reached by the console only (hive-agent-networkpolicy.yaml).
+# The agent's internal port (C3.3): the enrolment API, or on hosted the console-advert relay; reached by the console only
+# (TokenReview, audience pragmatic-hive-agent, plus hive-agent-networkpolicy.yaml).
 apiVersion: v1
 kind: Service
 metadata:
