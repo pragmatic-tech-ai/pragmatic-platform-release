@@ -77,6 +77,10 @@ spec:
             - { name: PRAGMATIC_AGENT_TENANT, value: {{ include "engine.tenant" . | quote }} }
             - { name: PRAGMATIC_AGENT_ENGINE_VERSION, value: {{ .Chart.Version | quote }} }
             - { name: PRAGMATIC_AGENT_TRUST_ROOT_FILE, value: /etc/pragmatic/agent-trust-root/platform.pub.pem }
+            {{- if .Values.agent.channelCaCert }}
+            # A development platform's channel presents a private certificate; the agent trusts its CA (C5.3).
+            - { name: NODE_EXTRA_CA_CERTS, value: /etc/pragmatic/agent-channel-ca/ca.pem }
+            {{- end }}
             - { name: PRAGMATIC_AGENT_NAMESPACE, value: {{ $ns | quote }} }
             - { name: PRAGMATIC_AGENT_CONSOLE_SERVICE_ACCOUNT, value: {{ include "engine.consoleName" . | quote }} }
             - { name: PRAGMATIC_AGENT_CONSOLE_DEPLOYMENT, value: {{ include "engine.consoleName" . | quote }} }
@@ -115,6 +119,9 @@ spec:
             {{- toYaml .Values.resources.agent | nindent 12 }}
           volumeMounts:
             - { name: trust-root, mountPath: /etc/pragmatic/agent-trust-root, readOnly: true }
+            {{- if .Values.agent.channelCaCert }}
+            - { name: agent-channel-ca, mountPath: /etc/pragmatic/agent-channel-ca, readOnly: true }
+            {{- end }}
             - { name: tmp, mountPath: /tmp }
             {{- if not .Values.hosted }}
             - { name: console-token, mountPath: /var/run/secrets/pragmatic-tenant-admin, readOnly: true }
@@ -124,6 +131,10 @@ spec:
         # The platform's trust root the agent pins at enrolment (public).
         - name: trust-root
           configMap: { name: pragmatic-hive-agent-trust-root, items: [{ key: platform.pub.pem, path: platform.pub.pem }] }
+        {{- if .Values.agent.channelCaCert }}
+        - name: agent-channel-ca
+          configMap: { name: pragmatic-hive-agent-channel-ca, items: [{ key: ca.pem, path: ca.pem }] }
+        {{- end }}
         - name: tmp
           emptyDir: {}
         {{- if not .Values.hosted }}
@@ -149,6 +160,20 @@ metadata:
     {{- include "engine.hiveLabels" . | nindent 4 }}
 data:
   platform.pub.pem: {{ .Values.agent.trustRoot.publicKey | quote }}
+{{- if .Values.agent.channelCaCert }}
+---
+# A development platform's channel CA the hive agent trusts for the agent channel's TLS (NODE_EXTRA_CA_CERTS); set only by
+# a dev platform (the e2e dev host, C5.3). Empty in production, where the channel certificate chains to a trusted root.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pragmatic-hive-agent-channel-ca
+  namespace: {{ $ns }}
+  labels:
+    {{- include "engine.hiveLabels" . | nindent 4 }}
+data:
+  ca.pem: {{ .Values.agent.channelCaCert | quote }}
+{{- end }}
 ---
 # The agent's internal port (C3.3): the enrolment API, or on hosted the console-advert relay; reached by the console only
 # (TokenReview, audience pragmatic-hive-agent, plus hive-agent-networkpolicy.yaml).

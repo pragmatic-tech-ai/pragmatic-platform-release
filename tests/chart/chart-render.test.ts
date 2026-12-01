@@ -253,6 +253,25 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.ok(ChartFixture.Find(connected, 'ClusterRole', 'pragmatic-hive-agent-placer') !== undefined)
     })
 
+    it('agent.channelCaCert makes the hive agent trust a dev channel CA (NODE_EXTRA_CA_CERTS + a ConfigMap), and nothing without it', () =>
+    {
+        const ca = '-----BEGIN CERTIFICATE-----\nMIID\n-----END CERTIFICATE-----\n'
+        const withCa = ChartFixture.Render({ ...RenderFixture.Hosted, 'agent.channelCaCert': ca })
+        const agent = ChartFixture.Find(withCa, 'Deployment', 'pragmatic-hive-acme-hive-agent')!
+        const env = Object.fromEntries((agent.spec.template.spec.containers[0].env as any[]).map(e => [e.name, e.value]))
+        assert.equal(env.NODE_EXTRA_CA_CERTS, '/etc/pragmatic/agent-channel-ca/ca.pem')
+        assert.ok((agent.spec.template.spec.volumes as any[]).some(v => v.name === 'agent-channel-ca' && v.configMap?.name === 'pragmatic-hive-agent-channel-ca'), 'the CA volume is mounted from the ConfigMap')
+        assert.ok((agent.spec.template.spec.containers[0].volumeMounts as any[]).some(m => m.name === 'agent-channel-ca' && m.mountPath === '/etc/pragmatic/agent-channel-ca'))
+        const cm = ChartFixture.Find(withCa, 'ConfigMap', 'pragmatic-hive-agent-channel-ca')!
+        assert.equal(cm.data['ca.pem'], ca)
+
+        const withoutCa = ChartFixture.Render(RenderFixture.Hosted)
+        const plainAgent = ChartFixture.Find(withoutCa, 'Deployment', 'pragmatic-hive-acme-hive-agent')!
+        const plainEnv = Object.fromEntries((plainAgent.spec.template.spec.containers[0].env as any[]).map(e => [e.name, e.value]))
+        assert.equal(plainEnv.NODE_EXTRA_CA_CERTS, undefined, 'production (no channelCaCert) renders no extra CA')
+        assert.equal(ChartFixture.Find(withoutCa, 'ConfigMap', 'pragmatic-hive-agent-channel-ca'), undefined)
+    })
+
     it('the placer role grants no read of secrets and no exec, port-forward, proxy or logs', () =>
     {
         const placer = ChartFixture.Find(ChartFixture.Render(RenderFixture.Connected), 'ClusterRole', 'pragmatic-hive-agent-placer')!

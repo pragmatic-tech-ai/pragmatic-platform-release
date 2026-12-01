@@ -86,6 +86,10 @@ agent:
   acmeDirectory: ""
   # Where a relayed hive's tunnel connects its streams (<host>:<port>). Empty: ingress-nginx-controller.ingress-nginx.svc:443.
   tunnelTarget: ""
+  # A PEM CA bundle the hive agent trusts for the agent channel's TLS (NODE_EXTRA_CA_CERTS), for a development platform
+  # whose channel presents a private certificate (the e2e dev host, C5.3). Empty: the public channel's certificate chains
+  # to a trusted root, so no extra CA is needed (production).
+  channelCaCert: ""
   # The platform's trust root the agent pins at enrolment (C3.3): the public half of the platform signing key, published.
   # An enrolment answer signed under any other key is refused (a staging platform, a tampered answer).
   trustRoot:
