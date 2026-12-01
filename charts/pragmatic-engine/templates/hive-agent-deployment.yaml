@@ -80,9 +80,9 @@ spec:
             {{- if .Values.agent.channelCaCert }}
             # A development platform's channel presents a private certificate; the agent trusts its CA (C5.3).
             - { name: NODE_EXTRA_CA_CERTS, value: /etc/pragmatic/agent-channel-ca/ca.pem }
-            # The hermetic dev stack has no public DNS: the agent self-signs its subdomain certificates rather than
-            # ordering them (DNS-01 via ACME), which the stack never serves to anything but its own TLS front (C5.3).
-            - { name: PRAGMATIC_AGENT_DEV_SELF_SIGNED_CERTS, value: "1" }
+            # The hermetic dev stack has no public DNS: rather than ordering its subdomain certificates over ACME DNS-01,
+            # the agent mints them under the in-cluster development CA (tls.mode=self-signed) so they chain to it (C5.3).
+            - { name: PRAGMATIC_AGENT_DEV_CA_CERTS, value: "1" }
             {{- end }}
             - { name: PRAGMATIC_AGENT_NAMESPACE, value: {{ $ns | quote }} }
             - { name: PRAGMATIC_AGENT_CONSOLE_SERVICE_ACCOUNT, value: {{ include "engine.consoleName" . | quote }} }

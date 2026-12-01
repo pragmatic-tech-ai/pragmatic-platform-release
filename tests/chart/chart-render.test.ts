@@ -260,7 +260,7 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         const agent = ChartFixture.Find(withCa, 'Deployment', 'pragmatic-hive-acme-hive-agent')!
         const env = Object.fromEntries((agent.spec.template.spec.containers[0].env as any[]).map(e => [e.name, e.value]))
         assert.equal(env.NODE_EXTRA_CA_CERTS, '/etc/pragmatic/agent-channel-ca/ca.pem')
-        assert.equal(env.PRAGMATIC_AGENT_DEV_SELF_SIGNED_CERTS, '1', 'a dev channel turns on the DNS-free self-signed certificate path (C5.3)')
+        assert.equal(env.PRAGMATIC_AGENT_DEV_CA_CERTS, '1', 'a dev channel turns on the DNS-free dev-CA certificate path (C5.3)')
         assert.ok((agent.spec.template.spec.volumes as any[]).some(v => v.name === 'agent-channel-ca' && v.configMap?.name === 'pragmatic-hive-agent-channel-ca'), 'the CA volume is mounted from the ConfigMap')
         assert.ok((agent.spec.template.spec.containers[0].volumeMounts as any[]).some(m => m.name === 'agent-channel-ca' && m.mountPath === '/etc/pragmatic/agent-channel-ca'))
         const cm = ChartFixture.Find(withCa, 'ConfigMap', 'pragmatic-hive-agent-channel-ca')!
@@ -270,7 +270,7 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         const plainAgent = ChartFixture.Find(withoutCa, 'Deployment', 'pragmatic-hive-acme-hive-agent')!
         const plainEnv = Object.fromEntries((plainAgent.spec.template.spec.containers[0].env as any[]).map(e => [e.name, e.value]))
         assert.equal(plainEnv.NODE_EXTRA_CA_CERTS, undefined, 'production (no channelCaCert) renders no extra CA')
-        assert.equal(plainEnv.PRAGMATIC_AGENT_DEV_SELF_SIGNED_CERTS, undefined, 'production orders real certificates (no self-signed path)')
+        assert.equal(plainEnv.PRAGMATIC_AGENT_DEV_CA_CERTS, undefined, 'production orders real certificates (no self-signed path)')
         assert.equal(ChartFixture.Find(withoutCa, 'ConfigMap', 'pragmatic-hive-agent-channel-ca'), undefined)
     })
 
