@@ -263,7 +263,7 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.ok((agent.spec.template.spec.volumes as any[]).some(v => v.name === 'agent-channel-ca' && v.configMap?.name === 'pragmatic-hive-agent-channel-ca'), 'the CA volume is mounted from the ConfigMap')
         assert.ok((agent.spec.template.spec.containers[0].volumeMounts as any[]).some(m => m.name === 'agent-channel-ca' && m.mountPath === '/etc/pragmatic/agent-channel-ca'))
         const cm = ChartFixture.Find(withCa, 'ConfigMap', 'pragmatic-hive-agent-channel-ca')!
-        assert.equal(cm.data['ca.pem'], ca)
+        assert.equal(cm.data?.['ca.pem'], ca)
 
         const withoutCa = ChartFixture.Render(RenderFixture.Hosted)
         const plainAgent = ChartFixture.Find(withoutCa, 'Deployment', 'pragmatic-hive-acme-hive-agent')!
