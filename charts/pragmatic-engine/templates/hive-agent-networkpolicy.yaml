@@ -1,4 +1,4 @@
-{{- if and (not (include "engine.standalone" .)) (not .Values.hosted) }}
+{{- if not (include "engine.standalone" .) }}
 {{- $ns := include "engine.namespace" . }}
 {{- $name := include "engine.agentName" . }}
 # Only the engine's console reaches the agent's internal enrolment API (C3.3); nothing else reaches the agent at all.

@@ -694,7 +694,7 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.equal((standalonePod.volumes as any[]).some(v => v.name === 'hive-agent-token'), false)
     })
 
-    it('a hosted hive enrols itself with the host agent code: connected settings, the relayed console, no enrolment API, no token', () =>
+    it('a hosted hive enrols itself with the host agent code: connected settings, the relayed console, no enrolment API (the relay only), no token', () =>
     {
         const docs = ChartFixture.Render(RenderFixture.Hosted)
         const agent = ChartFixture.Find(docs, 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec
@@ -705,16 +705,44 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.equal(env.get('PRAGMATIC_AGENT_CONSOLE_HOST'), 'acme-k3xq.hives.pragmatic-tech.ai')
         assert.equal(env.get('PRAGMATIC_AGENT_CONSOLE_ADDRESS'), 'relayed-hive-subdomain')
         assert.equal(env.has('PRAGMATIC_AGENT_TOKEN_FILE'), false)
-        assert.equal(agent.containers[0].ports, undefined, 'no internal API port')
+        assert.equal(agent.containers[0].ports[0].containerPort, 7210, 'the relay listens on the internal port')
         assert.equal((agent.volumes as any[]).some(v => v.name === 'agent-token'), false)
         assert.match(String(ChartFixture.Find(docs, 'ConfigMap', 'pragmatic-hive-agent-trust-root')?.data?.['platform.pub.pem']), /^-----BEGIN PUBLIC KEY-----/)
-        assert.equal(ChartFixture.Find(docs, 'Service', 'pragmatic-hive-agent-internal'), undefined)
+        assert.ok(ChartFixture.Find(docs, 'Service', 'pragmatic-hive-agent-internal'), 'the console reaches the relay through the internal Service')
         assert.equal(ChartFixture.Find(docs, 'NetworkPolicy', 'pragmatic-hive-agent-internal'), undefined)
         assert.equal(ChartFixture.Find(docs, 'ClusterRole', 'pragmatic-hive-agent-reporter'), undefined)
         const connectedAgent = ChartFixture.Find(ChartFixture.Render(RenderFixture.Connected), 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec
         assert.equal((connectedAgent.containers[0].env as any[]).some(e => e.name === 'PRAGMATIC_AGENT_HOSTED'), false)
         const consoleEnv = (ChartFixture.Find(docs, 'Deployment', 'pragmatic-tenant-admin-acme')!.spec.template.spec.containers[0].env as any[]).map(e => e.name)
         assert.equal(consoleEnv.includes('PRAGMATIC_TENANT_ADMIN_AGENT_URL'), false)
+    })
+
+    it('a hosted hive wires the console email-domain advert over the agent relay; a non-hosted one does not', () =>
+    {
+        const advert = ['PRAGMATIC_TENANT_ADMIN_ROLLOUT_URL', 'PRAGMATIC_TENANT_ADMIN_ROLLOUT_TOKEN_FILE', 'PRAGMATIC_TENANT_ADMIN_ROLLOUT_HIVE_ID']
+        const docs = ChartFixture.Render(RenderFixture.Hosted)
+        const pod = ChartFixture.Find(docs, 'Deployment', 'pragmatic-tenant-admin-acme')!.spec.template.spec
+        const env = new Map((pod.containers[0].env as any[]).map(e => [e.name, e.value]))
+        assert.equal(env.get('PRAGMATIC_TENANT_ADMIN_ROLLOUT_URL'), 'http://pragmatic-hive-agent-internal.pragmatic-system.svc:7210')
+        assert.equal(env.get('PRAGMATIC_TENANT_ADMIN_ROLLOUT_TOKEN_FILE'), '/var/run/secrets/pragmatic-hive-agent/token')
+        assert.equal(env.get('PRAGMATIC_TENANT_ADMIN_ROLLOUT_HIVE_ID'), 'acme-hive')
+        const volume = (pod.volumes as any[]).find(v => v.name === 'hive-agent-token')
+        assert.deepEqual(volume.projected.sources, [{ serviceAccountToken: { audience: 'pragmatic-hive-agent', expirationSeconds: 3600, path: 'token' } }])
+        const mount = (pod.containers[0].volumeMounts as any[]).find(m => m.name === 'hive-agent-token')
+        assert.equal(mount.mountPath + '/token', env.get('PRAGMATIC_TENANT_ADMIN_ROLLOUT_TOKEN_FILE'))
+        const agent = ChartFixture.Find(docs, 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec
+        assert.ok((agent.containers[0].ports as any[]).some(p => p.containerPort === 7210))
+        assert.equal(ChartFixture.Find(docs, 'Service', 'pragmatic-hive-agent-internal')!.spec.ports[0].port, 7210)
+        const policy = ChartFixture.Find(docs, 'NetworkPolicy', 'pragmatic-hive-acme-hive-agent')!
+        assert.equal(policy.spec.ingress[0].from[0].podSelector.matchLabels['app.kubernetes.io/component'], 'pragmatic-tenant-admin')
+        assert.equal(policy.spec.ingress[0].ports[0].port, 7210)
+        const binding = ChartFixture.Find(docs, 'ClusterRoleBinding', 'pragmatic-hive-acme-hive-agent')!
+        assert.equal(binding.roleRef.name, 'cluster-admin', 'the hosted agent already holds tokenreviews create through cluster-admin')
+        const connectedEnv = (ChartFixture.Find(ChartFixture.Render(RenderFixture.Connected), 'Deployment', 'pragmatic-tenant-admin-acme')!.spec.template.spec.containers[0].env as any[]).map(e => e.name)
+        for (const name of advert)
+        {
+            assert.equal(connectedEnv.includes(name), false, name)
+        }
     })
 
     it('a hosted engine publishes its sign-in service and environments under its own hive name, nothing shared', () =>

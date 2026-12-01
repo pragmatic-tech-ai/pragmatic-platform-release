@@ -67,11 +67,9 @@ spec:
         - name: agent
           image: {{ include "engine.image" (dict "root" . "app" "pragmatic-hive-agent") }}
           terminationMessagePolicy: FallbackToLogsOnError
-          {{- if not .Values.hosted }}
           ports:
             - name: internal
               containerPort: 7210
-          {{- end }}
           env:
             - { name: PRAGMATIC_AGENT_REGISTRY_URL, value: {{ .Values.agent.channelUrl | quote }} }
             - { name: PRAGMATIC_AGENT_HIVE_ID, value: {{ include "engine.hive" . | quote }} }
@@ -150,7 +148,6 @@ metadata:
     {{- include "engine.hiveLabels" . | nindent 4 }}
 data:
   platform.pub.pem: {{ .Values.agent.trustRoot.publicKey | quote }}
-{{- if not .Values.hosted }}
 ---
 # The agent's internal enrolment API (C3.3): reached by the console only (hive-agent-networkpolicy.yaml).
 apiVersion: v1
@@ -168,5 +165,4 @@ spec:
     - name: internal
       port: 7210
       targetPort: internal
-{{- end }}
 {{- end }}
