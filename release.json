@@ -1,16 +1,56 @@
 {
   "schema": 1,
-  "version": "0.1.0-early.30",
+  "version": "0.1.0-early.31",
   "components": {
-    "pragmatic-platform-admin": { "repository": "pragmatic-tech-ai/pragmatic-platform-admin", "version": "0.1.16", "digest": "sha256:4f7104bdf8f21590006e2c131a401e314ed78fd8114f7b608e5a21007cec51d3" },
-    "pragmatic-platform-edge": { "repository": "pragmatic-tech-ai/pragmatic-platform-edge", "version": "0.1.8", "digest": "sha256:c7eea832f9f0c8890c43277fd4c289fb639dc9e00d69372ae65e5775892e23e3" },
-    "pragmatic-env-server": { "repository": "pragmatic-tech-ai/pragmatic-env-server", "version": "0.1.4", "digest": "sha256:ab2dffa13e1cc0742b900f73a2bf2f1b1c0eb0d8c1223fbb5e61ddf278efc062" },
-    "pragmatic-env-gateway": { "repository": "pragmatic-tech-ai/pragmatic-env-gateway", "version": "0.1.2", "digest": "sha256:0a5f101e3755815565d790ce0690cb28dcc2e2f8d41fb84ee640482b36d0f32e" },
-    "pragmatic-hive-agent": { "repository": "pragmatic-tech-ai/pragmatic-hive-agent", "version": "0.1.18", "digest": "sha256:6fe3f67e3d27c292e6ce7e0f0955d81bf52a72ebd423c78f8a5b12c4e2870fb0" },
-    "pragmatic-tenant-admin": { "repository": "pragmatic-tech-ai/pragmatic-tenant-admin", "version": "0.1.16", "digest": "sha256:015d0bbe6bc1ccc79357d5b3b7813d7a1b82b3acff66abffec7fef9fbf00eed8" },
-    "pragmatic-tenant-idp": { "repository": "pragmatic-tech-ai/pragmatic-tenant-idp", "version": "0.2.9", "digest": "sha256:4f191f973e79c2349ab1cde9670e09fc910e0f8e36dc53192edcb28e340bf184" },
-    "pragmatic-ui-unpack": { "repository": "pragmatic-tech-ai/pragmatic-ui-unpack", "version": "0.1.2", "digest": "sha256:8a06aa270136cea20a54e5332289754b004ae0b859fbfba9955828016d5eadfa" },
-    "pragmatic-postgres": { "repository": "pragmatic-tech-ai/pragmatic-postgres", "version": "0.1.0", "digest": "sha256:9a1583a99b16c912280112c049f37449729d94a50a90ad02790d96bd86b6d59d" },
-    "pragmatic-host-agent": { "repository": "pragmatic-tech-ai/pragmatic-host-agent", "version": "0.1.10", "digest": "sha256:7a4a0056a0141b0a57133608c96b59512529f1d8eb3e249c5f8913770092a467" }
+    "pragmatic-platform-admin": {
+      "repository": "pragmatic-tech-ai/pragmatic-platform-admin",
+      "version": "0.1.17",
+      "digest": "sha256:9e5c57933dcc8ceeb43ff540c4a7c395b1eee104233f5cc3fe33bb596bb79595"
+    },
+    "pragmatic-platform-edge": {
+      "repository": "pragmatic-tech-ai/pragmatic-platform-edge",
+      "version": "0.1.8",
+      "digest": "sha256:c7eea832f9f0c8890c43277fd4c289fb639dc9e00d69372ae65e5775892e23e3"
+    },
+    "pragmatic-env-server": {
+      "repository": "pragmatic-tech-ai/pragmatic-env-server",
+      "version": "0.1.4",
+      "digest": "sha256:ab2dffa13e1cc0742b900f73a2bf2f1b1c0eb0d8c1223fbb5e61ddf278efc062"
+    },
+    "pragmatic-env-gateway": {
+      "repository": "pragmatic-tech-ai/pragmatic-env-gateway",
+      "version": "0.1.2",
+      "digest": "sha256:0a5f101e3755815565d790ce0690cb28dcc2e2f8d41fb84ee640482b36d0f32e"
+    },
+    "pragmatic-hive-agent": {
+      "repository": "pragmatic-tech-ai/pragmatic-hive-agent",
+      "version": "0.1.19",
+      "digest": "sha256:aa0c8aa88dc3ece194ac648d8064cd7e3436b24678786c1a1dd19f16ee3a71a4"
+    },
+    "pragmatic-tenant-admin": {
+      "repository": "pragmatic-tech-ai/pragmatic-tenant-admin",
+      "version": "0.1.17",
+      "digest": "sha256:4ac27b42bf51ab3b0b7f125fe61af7a31bc710650504cb440dde2441d40db190"
+    },
+    "pragmatic-tenant-idp": {
+      "repository": "pragmatic-tech-ai/pragmatic-tenant-idp",
+      "version": "0.2.9",
+      "digest": "sha256:4f191f973e79c2349ab1cde9670e09fc910e0f8e36dc53192edcb28e340bf184"
+    },
+    "pragmatic-ui-unpack": {
+      "repository": "pragmatic-tech-ai/pragmatic-ui-unpack",
+      "version": "0.1.2",
+      "digest": "sha256:8a06aa270136cea20a54e5332289754b004ae0b859fbfba9955828016d5eadfa"
+    },
+    "pragmatic-postgres": {
+      "repository": "pragmatic-tech-ai/pragmatic-postgres",
+      "version": "0.1.0",
+      "digest": "sha256:9a1583a99b16c912280112c049f37449729d94a50a90ad02790d96bd86b6d59d"
+    },
+    "pragmatic-host-agent": {
+      "repository": "pragmatic-tech-ai/pragmatic-host-agent",
+      "version": "0.1.10",
+      "digest": "sha256:7a4a0056a0141b0a57133608c96b59512529f1d8eb3e249c5f8913770092a467"
+    }
   }
 }
