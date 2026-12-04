@@ -112,7 +112,6 @@ spec:
             - { name: PRAGMATIC_ENGINE_MODE, value: {{ .Values.level | quote }} }
             - { name: PRAGMATIC_TENANT_ADMIN_HIVE_POSTGRES_URL_FILE, value: /run/secrets/hive-postgres/database-url }
             - { name: PRAGMATIC_TENANT_ADMIN_ENV_SERVER_IMAGE, value: {{ include "engine.image" (dict "root" . "app" "pragmatic-env-server") | quote }} }
-            - { name: PRAGMATIC_TENANT_ADMIN_UI_UNPACK_IMAGE, value: {{ include "engine.image" (dict "root" . "app" "pragmatic-ui-unpack") | quote }} }
             {{- if and (not (include "engine.standalone" .)) .Values.images.proxyRegistry }}
             # A connected engine's environments are re-pointed to the image proxy by the same digests (C3.5); standalone keeps ghcr.io.
             - { name: PRAGMATIC_TENANT_ADMIN_IMAGE_REGISTRY, value: {{ .Values.images.proxyRegistry | quote }} }
