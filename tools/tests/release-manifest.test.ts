@@ -200,7 +200,7 @@ class ManifestFixture
     public static readonly Absent = /absent/
     public static readonly Published = /is published/
     public static readonly PublishedOrAssembled = /published|assembles/
-    public static readonly Assembled = /^release 0\.1\.0-early\.6 assembles: 10 apps checked, no problems$/
+    public static readonly Assembled = /^release 0\.1\.0-early\.6 assembles: 9 apps checked, no problems$/
     public static readonly UnreachableError = 'The OCI registry is unreachable'
     public static readonly DescriptorRequest = '/pragmatic-tech-ai/pragmatic-release/manifests/0.1.0-early.6'
     public static readonly MissingUserError = 'Missing required environment variable: RELEASE_REGISTRY_USER'
@@ -248,9 +248,9 @@ class ManifestFixture
     }
 
     /**
-     * Releases all ten container repositories into `registry` and `assets` as container-release.yml does (component.json
+     * Releases all nine container repositories into `registry` and `assets` as container-release.yml does (component.json
      * asset and tag commit; the image labelled with the asset's digest and tagged `<version>` and `git-<commit>`); the
-     * image of `mislabelled` carries the digest of another component.json. Returns the manifest naming the ten images.
+     * image of `mislabelled` carries the digest of another component.json. Returns the manifest naming the nine images.
      */
     public static Released(registry: FakeRegistry, assets: FakeAssets, mislabelled?: ReleaseApp): ReturnType<typeof ManifestFixture.Filled>
     {
@@ -505,7 +505,7 @@ describe('release-manifest ci', () =>
         assert.equal(fixture.Err.length, 0)
     }))
 
-    it('passes a published schema-4 descriptor of ten images, and fails it when the host agent digest was changed afterwards', () => F.With(async fixture =>
+    it('passes a published schema-4 descriptor of nine images, and fails it when the host agent digest was changed afterwards', () => F.With(async fixture =>
     {
         fixture.Write(F.Filled())
         assert.equal(await fixture.Run([F.Ci], F.Env, new FakeRegistry(F.Version, F.Digests(), false, F.Schema4)), 0, fixture.Err.join(F.LineBreak))
@@ -539,7 +539,7 @@ describe('release-manifest ci', () =>
         }
     }))
 
-    it('assembles a manifest of ten released images (each labelled with its component.json, tagged by version and commit)', () => F.With(async fixture =>
+    it('assembles a manifest of nine released images (each labelled with its component.json, tagged by version and commit)', () => F.With(async fixture =>
     {
         const registry = new FakeRegistry(undefined)
         const assets = new FakeAssets()
@@ -600,7 +600,7 @@ describe('release-manifest ci', () =>
 
 /**
  * Where the release signing key may be read: this repository's release.yml and nowhere else among the organisation's
- * new repositories (the ten container repositories, pragmatic-e2e, pragmatic-shared's reusable workflows), read from
+ * new repositories (the nine container repositories, pragmatic-e2e, pragmatic-shared's reusable workflows), read from
  * their clones beside this one (or under PLATFORM_SIBLINGS_ROOT) when present. pragmatic-server still holds the key
  * until it is archived (A3 Task 14).
  */

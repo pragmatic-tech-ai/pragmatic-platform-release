@@ -21,7 +21,7 @@ metadata:
     {{- include "engine.hiveLabels" . | nindent 4 }}
 data:
   {{- $images := list }}
-  {{- range $app := list "pragmatic-env-server" "pragmatic-ui-unpack" }}
+  {{- range $app := list "pragmatic-env-server" }}
   {{- $images = append $images (dict "imageRef" (include "engine.image" (dict "root" $ "app" $app))) }}
   {{- end }}
   verified-images.json: {{ toJson $images | quote }}

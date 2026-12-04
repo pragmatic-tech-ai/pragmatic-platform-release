@@ -21,7 +21,7 @@
     "chart:build": "tsx tools/bin/chart-build.ts"
   },
   "dependencies": {
-    "@pragmatic-tech-ai/pragmatic-release-toolkit": "^0.21.3"
+    "@pragmatic-tech-ai/pragmatic-release-toolkit": "^0.32.0"
   },
   "devDependencies": {
     "@marcbachmann/cel-js": "^8.0.0",
