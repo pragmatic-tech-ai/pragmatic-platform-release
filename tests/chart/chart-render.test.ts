@@ -897,6 +897,9 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.equal(read(ChartFixture.Render(RenderFixture.Relayed)), undefined, 'relayed: its record points at the edge')
         assert.equal(read(ChartFixture.Render(RenderFixture.Connected)), undefined, 'own domain: no record')
         assert.equal(read(ChartFixture.Render(RenderFixture.Hosted)), undefined, 'hosted: no agent ingress read')
+        // The agent reads ingress-nginx/ingress-nginx-controller: a controller elsewhere is refused at install, naming the override.
+        assert.match(ChartFixture.Refusal({ ...direct, 'ingress.namespace': 'nginx-public' }), /agent\.ingressAddress/)
+        assert.equal(read(ChartFixture.Render({ ...direct, 'ingress.namespace': 'nginx-public', 'agent.ingressAddress': '203.0.113.7' })), undefined, 'with the override nothing is read')
     })
 
     it('a connected engine passes the image proxy host to its environments; a standalone engine does not (C3.5)', () =>
