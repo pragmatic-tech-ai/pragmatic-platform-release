@@ -871,6 +871,17 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.match(ChartFixture.Refusal({ ...RenderFixture.Relayed, 'agent.tunnelTarget': 'nope' }), /tunnelTarget/)
     })
 
+    it('a direct hive-subdomain agent gets its ingress-address override; no other engine does, and the schema refuses a non-address (C5.2 follow-up A)', () =>
+    {
+        const env = (docs: readonly K8sDoc[]): Map<string, string> => new Map((ChartFixture.Find(docs, 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec.containers[0].env as any[]).map(e => [e.name, e.value]))
+        const direct = { ...RenderFixture.Relayed, 'console.address': 'hive-subdomain' }
+        assert.equal(env(ChartFixture.Render({ ...direct, 'agent.ingressAddress': '203.0.113.7' })).get('PRAGMATIC_AGENT_INGRESS_ADDRESS'), '203.0.113.7')
+        assert.equal(env(ChartFixture.Render({ ...direct, 'agent.ingressAddress': 'lb.example.com' })).get('PRAGMATIC_AGENT_INGRESS_ADDRESS'), 'lb.example.com')
+        assert.equal(env(ChartFixture.Render(direct)).has('PRAGMATIC_AGENT_INGRESS_ADDRESS'), false, 'unset: the agent observes its ingress')
+        assert.equal(env(ChartFixture.Render({ ...RenderFixture.Relayed, 'agent.ingressAddress': '203.0.113.7' })).has('PRAGMATIC_AGENT_INGRESS_ADDRESS'), false, 'relayed: its record points at the edge')
+        assert.match(ChartFixture.Refusal({ ...direct, 'agent.ingressAddress': 'not an address' }), /ingressAddress/)
+    })
+
     it('a connected engine passes the image proxy host to its environments; a standalone engine does not (C3.5)', () =>
     {
         const proxy = (values: Record<string, string>): string | undefined =>

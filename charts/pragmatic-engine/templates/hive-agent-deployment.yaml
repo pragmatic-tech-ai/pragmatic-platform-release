@@ -98,6 +98,9 @@ spec:
             {{- if .Values.agent.tunnelTarget }}
             - { name: PRAGMATIC_AGENT_TUNNEL_TARGET, value: {{ .Values.agent.tunnelTarget | quote }} }
             {{- end }}
+            {{- if and (eq .Values.console.address "hive-subdomain") .Values.agent.ingressAddress }}
+            - { name: PRAGMATIC_AGENT_INGRESS_ADDRESS, value: {{ .Values.agent.ingressAddress | quote }} }
+            {{- end }}
             {{- end }}
             {{- if not .Values.hosted }}
             # Pull-only management (C3.4): the console's intent endpoint, the agent's token for it, its own Deployment.

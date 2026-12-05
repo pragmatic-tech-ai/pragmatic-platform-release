@@ -86,6 +86,11 @@ agent:
   acmeDirectory: ""
   # Where a relayed hive's tunnel connects its streams (<host>:<port>). Empty: ingress-nginx-controller.ingress-nginx.svc:443.
   tunnelTarget: ""
+  # A direct hive-subdomain hive's ingress address (C5.2 follow-up A): an IP address or host name the hive's DNS record
+  # <label>.hives.pragmatic-tech.ai points at. Empty: the agent observes the ingress-nginx controller's LoadBalancer
+  # address and reports it, so the record follows it automatically; set it when that address is not visible from inside
+  # the cluster (NAT, an external load balancer). Only a console.address of hive-subdomain uses it.
+  ingressAddress: ""
   # A PEM CA bundle the hive agent trusts for the agent channel's TLS (NODE_EXTRA_CA_CERTS), for a development platform
   # whose channel presents a private certificate (the e2e dev host, C5.3). Empty: the public channel's certificate chains
   # to a trusted root, so no extra CA is needed (production).
