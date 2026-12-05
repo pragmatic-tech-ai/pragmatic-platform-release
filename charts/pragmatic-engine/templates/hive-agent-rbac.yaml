@@ -109,6 +109,40 @@ subjects:
   - kind: ServiceAccount
     name: {{ $name }}
     namespace: {{ $ns }}
+{{- if and (eq .Values.console.address "hive-subdomain") (not .Values.agent.ingressAddress) }}
+---
+# A direct hive-subdomain hive's ingress address (C5.2 follow-up A): with no agent.ingressAddress override the agent reads the
+# ingress-nginx controller Service's load-balancer status and reports it, so the platform re-points the hive's DNS record. It
+# may get that one Service by name (the namespace and name the agent reads), and nothing else in the controller's namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-ingress
+  namespace: ingress-nginx
+  labels:
+    {{- include "engine.hiveLabels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["services"]
+    resourceNames: ["ingress-nginx-controller"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-ingress
+  namespace: ingress-nginx
+  labels:
+    {{- include "engine.hiveLabels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-ingress
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $ns }}
+{{- end }}
 ---
 # TokenReviews (the console's bearer), cluster-scoped. Nothing else is cluster-wide but the placer's four workloads by name.
 apiVersion: rbac.authorization.k8s.io/v1

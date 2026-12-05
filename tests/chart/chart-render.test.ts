@@ -882,6 +882,23 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.match(ChartFixture.Refusal({ ...direct, 'agent.ingressAddress': 'not an address' }), /ingressAddress/)
     })
 
+    it('a direct hive-subdomain agent that observes its ingress may read the controller Service by name and nothing else there (C5.2 follow-up A)', () =>
+    {
+        const direct = { ...RenderFixture.Relayed, 'console.address': 'hive-subdomain' }
+        const read = (docs: readonly K8sDoc[]): K8sDoc | undefined => docs.find(d => d.kind === 'Role' && d.metadata.name === 'pragmatic-hive-acme-hive-agent-ingress')
+        const role = read(ChartFixture.Render(direct))!
+        assert.ok(role, 'the observing agent gets its ingress read')
+        assert.equal(role.metadata.namespace, 'ingress-nginx')
+        assert.deepEqual(role.rules, [{ apiGroups: [''], resources: ['services'], resourceNames: ['ingress-nginx-controller'], verbs: ['get'] }])
+        const binding = ChartFixture.Render(direct).find(d => d.kind === 'RoleBinding' && d.metadata.name === 'pragmatic-hive-acme-hive-agent-ingress')!
+        assert.equal(binding.metadata.namespace, 'ingress-nginx')
+        assert.deepEqual(binding.subjects, [{ kind: 'ServiceAccount', name: 'pragmatic-hive-acme-hive-agent', namespace: 'pragmatic-system' }])
+        assert.equal(read(ChartFixture.Render({ ...direct, 'agent.ingressAddress': '203.0.113.7' })), undefined, 'an override is never read from the cluster')
+        assert.equal(read(ChartFixture.Render(RenderFixture.Relayed)), undefined, 'relayed: its record points at the edge')
+        assert.equal(read(ChartFixture.Render(RenderFixture.Connected)), undefined, 'own domain: no record')
+        assert.equal(read(ChartFixture.Render(RenderFixture.Hosted)), undefined, 'hosted: no agent ingress read')
+    })
+
     it('a connected engine passes the image proxy host to its environments; a standalone engine does not (C3.5)', () =>
     {
         const proxy = (values: Record<string, string>): string | undefined =>
