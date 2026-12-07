@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "0.1.0-early.44",
+  "version": "0.1.0-early.45",
   "components": {
     "pragmatic-platform-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-admin",
-      "version": "0.1.24",
-      "digest": "sha256:fe32fa1860b0e0b6dbf7875bc8da8581e4399c1d4d35025f528a6c7ba1ff5b9b"
+      "version": "0.1.27",
+      "digest": "sha256:cfb458a5406d2f6fee4f9cdff972fea9c3b967085d37fed9abd6bdc18821c998"
     },
     "pragmatic-platform-edge": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-edge",
@@ -29,13 +29,13 @@
     },
     "pragmatic-tenant-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-tenant-admin",
-      "version": "0.1.23",
-      "digest": "sha256:11f4d2aa0ee026a4e4895269222cc20d95665eb3da6557666cd69b607095dc5e"
+      "version": "0.1.25",
+      "digest": "sha256:2aae2421d4e1e423c2ac6ee731632e58e0edf7090c329730e5ce16ffa278d67a"
     },
     "pragmatic-tenant-idp": {
       "repository": "pragmatic-tech-ai/pragmatic-tenant-idp",
-      "version": "0.2.9",
-      "digest": "sha256:4f191f973e79c2349ab1cde9670e09fc910e0f8e36dc53192edcb28e340bf184"
+      "version": "0.2.11",
+      "digest": "sha256:ea8d39b4895050617127a67693a77cb3716d83c156f3fcd1f609088c59a9cc75"
     },
     "pragmatic-postgres": {
       "repository": "pragmatic-tech-ai/pragmatic-postgres",
