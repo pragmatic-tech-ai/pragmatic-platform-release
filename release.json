@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "0.1.0-early.51",
+  "version": "0.1.0-early.52",
   "components": {
     "pragmatic-platform-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-admin",
-      "version": "0.1.29",
-      "digest": "sha256:4761ac91e1768fe6ee6d39a0850415df670fb2d5912e2b041bea7900f8f1db73"
+      "version": "0.1.30",
+      "digest": "sha256:f6e6a90834c618bc5a60bc9382b29df2c719abfd6ba11b11b957f1353ecd2e9e"
     },
     "pragmatic-platform-edge": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-edge",
