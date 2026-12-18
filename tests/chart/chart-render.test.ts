@@ -20,8 +20,8 @@ class MintedSecrets
         'pragmatic-tenant-idp-master-key', 'pragmatic-tenant-idp-signing-key', 'pragmatic-tenant-idp-tls',
         'pragmatic-tenant-idp-admin-token', 'pragmatic-tenant-idp-database', 'pragmatic-realm-master-key', 'pragmatic-tenant-idp-realm-secrets',
     ]
-    /** The configuration stores the bootstrap creates when absent; the pods mount them optionally. */
-    public static readonly Optional: readonly string[] = ['pragmatic-secrets-pragmatic-tenant-admin', 'pragmatic-secrets-pragmatic-hive-agent', 'pragmatic-secrets-pragmatic-tenant-idp']
+    /** The configuration stores the bootstrap creates when absent, and the parent link the provisioner writes at enrolment; the pods mount them optionally. */
+    public static readonly Optional: readonly string[] = ['pragmatic-secrets-pragmatic-tenant-admin', 'pragmatic-secrets-pragmatic-hive-agent', 'pragmatic-secrets-pragmatic-tenant-idp', 'pragmatic-parent-link']
 }
 
 /** One admission request to the agent's policy: who, what, the object before and after. */
