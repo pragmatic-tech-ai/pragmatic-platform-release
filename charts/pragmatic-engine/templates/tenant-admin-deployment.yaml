@@ -117,6 +117,10 @@ spec:
             - { name: PRAGMATIC_TENANT_ADMIN_IMAGE_REGISTRY, value: {{ .Values.images.proxyRegistry | quote }} }
             {{- end }}
             - { name: PRAGMATIC_TENANT_ADMIN_OWNER_INITIAL_DIR, value: /run/secrets/pragmatic-owner-initial }
+            # The org parent link the provisioner mints at enrolment (Secret pragmatic-parent-link, optional): when present
+            # the realm delegates human sign-in to its parent and maps the parent operator group to admin; absent (an empty
+            # mount) the realm stays local-only. The Secret is created out-of-band, so chart values stay secret-free.
+            - { name: PRAGMATIC_TENANT_ADMIN_PARENT_LINK_DIR, value: /run/secrets/pragmatic-parent-link }
             {{- include "engine.realmSecrets.env" (dict "root" . "component" "pragmatic-tenant-admin") | nindent 12 }}
             {{- if not (include "engine.realmSecrets.cloud" .) }}
             # The custom home: the console provisions realm_secrets at its start (the three roles' passwords) and copies
@@ -159,6 +163,7 @@ spec:
             - { name: database-url, mountPath: /run/secrets/tenant-admin-database, readOnly: true }
             - { name: hive-postgres, mountPath: /run/secrets/hive-postgres, readOnly: true }
             - { name: owner-initial, mountPath: /run/secrets/pragmatic-owner-initial, readOnly: true }
+            - { name: parent-link, mountPath: /run/secrets/pragmatic-parent-link, readOnly: true }
             - { name: release-descriptors, mountPath: /etc/pragmatic/descriptors, readOnly: true }
             - { name: release-keys, mountPath: /etc/pragmatic/release-keys, readOnly: true }
             {{- include "engine.realmSecrets.mounts" . | nindent 12 }}
@@ -202,6 +207,10 @@ spec:
           secret: { secretName: pragmatic-postgres-superuser, defaultMode: 288, items: [{ key: database-url, path: database-url }] }
         - name: owner-initial
           secret: { secretName: pragmatic-owner-initial, defaultMode: 288, items: [{ key: email, path: email }, { key: password, path: password }] }
+        # Optional: created by the provisioner at enrolment (keys issuer, client_id, client_secret, group, optional
+        # groups_claim). Absent for a local-only tenant, when the mount is an empty directory and the seeder does nothing.
+        - name: parent-link
+          secret: { secretName: pragmatic-parent-link, optional: true, defaultMode: 288 }
         - name: release-descriptors
           configMap: { name: pragmatic-engine-descriptors }
         - name: release-keys
