@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.1.0-early.60",
+  "version": "0.1.0-early.61",
   "components": {
     "pragmatic-platform-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-admin",
@@ -24,8 +24,8 @@
     },
     "pragmatic-hive-agent": {
       "repository": "pragmatic-tech-ai/pragmatic-hive-agent",
-      "version": "0.1.27",
-      "digest": "sha256:09a9fab3a5ba5d940c3acfe60f3c30786f9c652251a3120af66bc86e7243a299"
+      "version": "0.1.28",
+      "digest": "sha256:92c028e0e4d1ee74e029aa2471e07773683e557e4524f230380c146b3ab608d5"
     },
     "pragmatic-tenant-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-tenant-admin",
