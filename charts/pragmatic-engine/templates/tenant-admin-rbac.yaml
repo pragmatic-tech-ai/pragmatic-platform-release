@@ -24,8 +24,9 @@ rules:
     resources: ["clusterroles"]
     resourceNames: [{{ $envRole | quote }}]
     verbs: ["bind"]
-  {{- if and (not (include "engine.standalone" .)) (not .Values.hosted) }}
+  {{- if not (include "engine.standalone" .) }}
   # The hive agent's bearer on the internal intent endpoint (C3.4): audience pragmatic-tenant-admin, the agent's account.
+  # A Hosted hive too: its environments stay console-owned, so its agent forwards create/update/delete-environment here.
   - apiGroups: ["authentication.k8s.io"]
     resources: ["tokenreviews"]
     verbs: ["create"]

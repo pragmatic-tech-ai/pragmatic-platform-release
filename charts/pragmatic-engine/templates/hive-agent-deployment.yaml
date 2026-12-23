@@ -102,10 +102,12 @@ spec:
             - { name: PRAGMATIC_AGENT_INGRESS_ADDRESS, value: {{ .Values.agent.ingressAddress | quote }} }
             {{- end }}
             {{- end }}
-            {{- if not .Values.hosted }}
-            # Pull-only management (C3.4): the console's intent endpoint, the agent's token for it, its own Deployment.
+            # The console's internal intent endpoint and the agent's token for it (C3.4): environment intents are forwarded
+            # here on every connected engine, a Hosted hive included (its console still owns and creates its environments).
             - { name: PRAGMATIC_AGENT_CONSOLE_INTENT_URL, value: {{ printf "http://%s-internal.%s.svc:7211" (include "engine.consoleName" .) $ns | quote }} }
             - { name: PRAGMATIC_AGENT_CONSOLE_TOKEN_FILE, value: /var/run/secrets/pragmatic-tenant-admin/token }
+            {{- if not .Values.hosted }}
+            # Its own Deployment: the agent applies the engine's components itself only when pull-managed (Enrolled/Delegated).
             - { name: PRAGMATIC_AGENT_DEPLOYMENT, value: {{ $name | quote }} }
             {{- end }}
             {{- if .Values.hosted }}
@@ -129,9 +131,8 @@ spec:
             - { name: agent-channel-ca, mountPath: /etc/pragmatic/agent-channel-ca, readOnly: true }
             {{- end }}
             - { name: tmp, mountPath: /tmp }
-            {{- if not .Values.hosted }}
+            # The agent's token for the console's internal intent endpoint (every connected engine, a Hosted hive included).
             - { name: console-token, mountPath: /var/run/secrets/pragmatic-tenant-admin, readOnly: true }
-            {{- end }}
             {{- include "engine.configurationMounts" (dict "short" "hive-agent" "component" "pragmatic-hive-agent") | nindent 12 }}
       volumes:
         # The platform's trust root the agent pins at enrolment (public).
@@ -143,8 +144,8 @@ spec:
         {{- end }}
         - name: tmp
           emptyDir: {}
-        {{- if not .Values.hosted }}
-        # The agent's token for the console's internal intent endpoint only (audience pragmatic-tenant-admin, an hour, rotated).
+        # The agent's token for the console's internal intent endpoint only (audience pragmatic-tenant-admin, an hour, rotated);
+        # every connected engine, a Hosted hive included, forwards its environment intents to the console with it.
         - name: console-token
           projected:
             defaultMode: 288
@@ -153,7 +154,6 @@ spec:
                   audience: pragmatic-tenant-admin
                   expirationSeconds: 3600
                   path: token
-        {{- end }}
         {{- include "engine.configurationVolumes" (dict "short" "hive-agent" "component" "pragmatic-hive-agent") | nindent 8 }}
 ---
 # The platform's trust root the agent pins at enrolment (public, values agent.trustRoot.publicKey).

@@ -81,8 +81,8 @@ spec:
           ports:
             - name: http
               containerPort: 7100
-            {{- if and (not (include "engine.standalone" .)) (not .Values.hosted) }}
-            # The internal intent endpoint the hive agent forwards environment intents to (C3.4).
+            {{- if not (include "engine.standalone" .) }}
+            # The internal intent endpoint the hive agent forwards environment intents to (C3.4); a Hosted hive too.
             - name: intents
               containerPort: 7211
             {{- end }}
@@ -133,8 +133,10 @@ spec:
             - { name: PRAGMATIC_TENANT_ADMIN_AGENT_URL, value: {{ printf "http://pragmatic-hive-agent-internal.%s.svc:7210" $ns | quote }} }
             - { name: PRAGMATIC_TENANT_ADMIN_AGENT_TOKEN_FILE, value: /var/run/secrets/pragmatic-hive-agent/token }
             - { name: PRAGMATIC_TENANT_ADMIN_CONSOLE_ADDRESS, value: {{ .Values.console.address | quote }} }
-            # Pull-only management (C3.4): the only caller of the internal intent endpoint on 7211 (TokenReview, audience
-            # pragmatic-tenant-admin).
+            {{- end }}
+            {{- if not (include "engine.standalone" .) }}
+            # The internal intent endpoint on 7211 (C3.4): its only caller is the hive agent (TokenReview, audience
+            # pragmatic-tenant-admin, the agent's account) — on a Hosted hive too, whose console still owns its environments.
             - { name: PRAGMATIC_ENGINE_AGENT_SERVICE_ACCOUNT, value: {{ printf "system:serviceaccount:%s:%s" $ns (include "engine.agentName" .) | quote }} }
             # The engine's release version: the only version an environment intent may name.
             - { name: PRAGMATIC_ENGINE_VERSION, value: {{ .Chart.Version | quote }} }
@@ -255,9 +257,9 @@ spec:
   ports:
     - port: 7100
       targetPort: http
-{{- if and (not (include "engine.standalone" .)) (not .Values.hosted) }}
+{{- if not (include "engine.standalone" .) }}
 ---
-# The console's internal intent endpoint (C3.4): reached by the hive agent only (the NetworkPolicy below).
+# The console's internal intent endpoint (C3.4): reached by the hive agent only (the NetworkPolicy below); a Hosted hive too.
 apiVersion: v1
 kind: Service
 metadata:
@@ -322,8 +324,8 @@ spec:
       ports:
         - protocol: TCP
           port: 7100
-    {{- if and (not (include "engine.standalone" .)) (not .Values.hosted) }}
-    # Only the hive agent reaches the internal intent endpoint (it also presents its token, checked by TokenReview).
+    {{- if not (include "engine.standalone" .) }}
+    # Only the hive agent reaches the internal intent endpoint (it also presents its token, checked by TokenReview); a Hosted hive too.
     - from:
         - podSelector:
             matchLabels:

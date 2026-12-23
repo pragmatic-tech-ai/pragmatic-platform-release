@@ -468,11 +468,17 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.equal(agentEnv.get('PRAGMATIC_AGENT_CONSOLE_TOKEN_FILE'), mount.mountPath + '/token')
         assert.equal(agentEnv.get('PRAGMATIC_AGENT_CONSOLE_INTENT_URL'), 'http://pragmatic-tenant-admin-acme-internal.pragmatic-system.svc:7211')
         assert.equal(agentEnv.get('PRAGMATIC_AGENT_DEPLOYMENT'), 'pragmatic-hive-acme-hive-agent')
+        // A Hosted hive's console still owns its environments, so the same internal intent endpoint, token and NetworkPolicy
+        // are rendered for it; only PRAGMATIC_AGENT_DEPLOYMENT stays off (its components reach it by push, not self-applied).
         const hosted = ChartFixture.Render(RenderFixture.Hosted)
-        assert.equal(ChartFixture.Find(hosted, 'Service', 'pragmatic-tenant-admin-acme-internal'), undefined)
+        assert.ok(ChartFixture.Find(hosted, 'Service', 'pragmatic-tenant-admin-acme-internal'), 'the internal intent endpoint is served on a hosted hive too')
+        const hostedConsolePolicy = ChartFixture.Find(hosted, 'NetworkPolicy', 'pragmatic-tenant-admin-acme')!
+        assert.ok((hostedConsolePolicy.spec.ingress as any[]).some(rule => rule.ports[0].port === 7211), 'the agent reaches the endpoint on a hosted hive')
         const hostedAgent = ChartFixture.Find(hosted, 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec
-        assert.equal((hostedAgent.volumes as any[]).some(v => v.name === 'console-token'), false)
-        assert.equal((hostedAgent.containers[0].env as any[]).some(e => e.name === 'PRAGMATIC_AGENT_CONSOLE_INTENT_URL'), false)
+        assert.ok((hostedAgent.volumes as any[]).some(v => v.name === 'console-token'), 'the hosted agent carries the console token')
+        const hostedAgentEnv = new Map((hostedAgent.containers[0].env as any[]).map(e => [e.name, e.value]))
+        assert.equal(hostedAgentEnv.get('PRAGMATIC_AGENT_CONSOLE_INTENT_URL'), 'http://pragmatic-tenant-admin-acme-internal.pragmatic-system.svc:7211')
+        assert.equal(hostedAgentEnv.get('PRAGMATIC_AGENT_DEPLOYMENT'), undefined, 'a hosted hive applies no component itself; its components reach it by push')
     })
 
     it('every image is referenced by digest', () =>
@@ -715,7 +721,7 @@ describe('the pragmatic-engine chart', { skip: !ChartFixture.HasHelm() }, () =>
         assert.equal((standalonePod.volumes as any[]).some(v => v.name === 'hive-agent-token'), false)
     })
 
-    it('a hosted hive enrols itself with the host agent code: connected settings, the relayed console, no enrolment API (the relay only), no token', () =>
+    it('a hosted hive enrols itself with the host agent code: connected settings, the relayed console, no enrolment API (the relay only), no enrolment token', () =>
     {
         const docs = ChartFixture.Render(RenderFixture.Hosted)
         const agent = ChartFixture.Find(docs, 'Deployment', 'pragmatic-hive-acme-hive-agent')!.spec.template.spec
