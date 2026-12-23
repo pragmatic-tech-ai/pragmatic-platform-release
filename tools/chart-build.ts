@@ -26,6 +26,9 @@ export class HelmCli implements IHelm
     private static readonly NoDigest = 'helm push did not report the pushed digest'
     private static readonly OciScheme = 'oci://'
     private static readonly PushFailed = 'helm push failed: '
+    private static readonly PushAttempts = 4
+    private static readonly RetryDelayMs = 3000
+    private static readonly RetryNotice = 'helm push attempt failed, retrying after backoff: '
 
     public Package(chartDir: string, version: string, outDir: string): string
     {
@@ -42,18 +45,35 @@ export class HelmCli implements IHelm
     public Push(packageFile: string, ociBase: string): string
     {
         const H = HelmCli
-        // helm reports the pushed reference and digest on stderr: both streams are read.
-        const result = spawnSync(H.Helm, ['push', packageFile, H.OciScheme + ociBase], { encoding: H.Utf8 })
-        if (result.status !== 0)
+        // helm's OCI push to GHCR fails intermittently at the manifest tag ("Tag ... not found"); the push
+        // is idempotent, so a failed attempt is retried a few times with linear backoff before giving up.
+        let lastError = ''
+        for (let attempt = 1; attempt <= H.PushAttempts; attempt++)
         {
-            throw new Error(H.PushFailed + (result.stderr ?? '').trim())
+            // helm reports the pushed reference and digest on stderr: both streams are read.
+            const result = spawnSync(H.Helm, ['push', packageFile, H.OciScheme + ociBase], { encoding: H.Utf8 })
+            if (result.status === 0)
+            {
+                const digest = H.DigestPattern.exec((result.stdout ?? '') + (result.stderr ?? ''))
+                if (digest === null)
+                {
+                    throw new Error(H.NoDigest)
+                }
+                return digest[1]
+            }
+            lastError = (result.stderr ?? '').trim()
+            if (attempt < H.PushAttempts)
+            {
+                console.error(H.RetryNotice + lastError)
+                H.SleepMs(H.RetryDelayMs * attempt)
+            }
         }
-        const digest = H.DigestPattern.exec((result.stdout ?? '') + (result.stderr ?? ''))
-        if (digest === null)
-        {
-            throw new Error(H.NoDigest)
-        }
-        return digest[1]
+        throw new Error(H.PushFailed + lastError)
+    }
+
+    private static SleepMs(ms: number): void
+    {
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)), 0, 0, ms)
     }
 }
 
