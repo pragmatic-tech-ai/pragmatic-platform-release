@@ -80,6 +80,14 @@ spec:
       ports:
         - protocol: TCP
           port: 7100
+    # Only the hive agent reaches the internal intent endpoint (it also presents its token, checked by TokenReview); a Hosted hive too.
+    - from:
+        - podSelector:
+            matchLabels:
+              pragmatic/app: pragmatic-hive-acme-hive-agent
+      ports:
+        - protocol: TCP
+          port: 7211
 
 ---
 # Source: pragmatic-engine/templates/tenant-idp-deployment.yaml
@@ -122,7 +130,8 @@ spec:
 # The hive agent (level connected): it generates the hive's key in the cluster, serves the console's internal enrolment
 # API on 7210 (only the console's pods reach it: hive-agent-networkpolicy.yaml) and, once enrolled, reports over the signed
 # agent channel (C3.3). Hosted hives (set by the host agent, C5.1) enrol themselves with the host agent's one-time code
-# (Secret pragmatic-hive-enrolment-code), serve no internal API and bind it to cluster-admin; otherwise it gets the placer role
+# (Secret pragmatic-hive-enrolment-code), serve only the console-advert signing relay on 7210 (reached by the console only: TokenReview, audience
+# pragmatic-hive-agent, plus the NetworkPolicy) and bind it to cluster-admin; otherwise it gets the placer role
 # (hive-agent-placer-clusterrole.yaml: place, never look) fenced by the admission policy (hive-agent-admission-policy.yaml),
 # and the narrow Roles of hive-agent-rbac.yaml. Enrolled and Delegated agents apply pulled intents (C3.4): engine components
 # themselves, environments through the console's internal endpoint on 7211 with a token for audience pragmatic-tenant-admin.
@@ -301,6 +310,11 @@ rules:
     resources: ["clusterroles"]
     resourceNames: ["pragmatic-tenant-admin-acme-env"]
     verbs: ["bind"]
+  # The hive agent's bearer on the internal intent endpoint (C3.4): audience pragmatic-tenant-admin, the agent's account.
+  # A Hosted hive too: its environments stay console-owned, so its agent forwards create/update/delete-environment here.
+  - apiGroups: ["authentication.k8s.io"]
+    resources: ["tokenreviews"]
+    verbs: ["create"]
 
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
@@ -485,7 +499,8 @@ subjects:
 
 ---
 # Source: pragmatic-engine/templates/hive-agent-deployment.yaml
-# The agent's internal enrolment API (C3.3): reached by the console only (hive-agent-networkpolicy.yaml).
+# The agent's internal port (C3.3): the enrolment API, or on hosted the console-advert relay; reached by the console only
+# (TokenReview, audience pragmatic-hive-agent, plus hive-agent-networkpolicy.yaml).
 apiVersion: v1
 kind: Service
 metadata:
@@ -537,6 +552,25 @@ spec:
   ports:
     - port: 7100
       targetPort: http
+
+---
+# Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
+# The console's internal intent endpoint (C3.4): reached by the hive agent only (the NetworkPolicy below); a Hosted hive too.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pragmatic-tenant-admin-acme-internal
+  namespace: pragmatic-system
+  labels:
+    pragmatic/hive: acme-hive
+spec:
+  type: ClusterIP
+  selector:
+    pragmatic/app: pragmatic-tenant-admin-acme
+  ports:
+    - name: intents
+      port: 7211
+      targetPort: intents
 
 ---
 # Source: pragmatic-engine/templates/tenant-idp-deployment.yaml
@@ -614,6 +648,10 @@ spec:
             - { name: PRAGMATIC_AGENT_IDP_DEPLOYMENT, value: "pragmatic-idp-acme" }
             - { name: PRAGMATIC_AGENT_POSTGRES_STATEFULSET, value: pragmatic-postgres }
             # Certificates and tunnel for the hive's names on the platform's hive domain (C5.2).
+            # The console's internal intent endpoint and the agent's token for it (C3.4): environment intents are forwarded
+            # here on every connected engine, a Hosted hive included (its console still owns and creates its environments).
+            - { name: PRAGMATIC_AGENT_CONSOLE_INTENT_URL, value: "http://pragmatic-tenant-admin-acme-internal.pragmatic-system.svc:7211" }
+            - { name: PRAGMATIC_AGENT_CONSOLE_TOKEN_FILE, value: /var/run/secrets/pragmatic-tenant-admin/token }
             # Hosted (C5.1, placed by the platform's host agent): the agent enrols itself at level hosted with the one-time
             # code the host agent wrote into the Secret pragmatic-hive-enrolment-code, under the relayed console address.
             - { name: PRAGMATIC_AGENT_HOSTED, value: "true" }
@@ -643,6 +681,8 @@ spec:
           volumeMounts:
             - { name: trust-root, mountPath: /etc/pragmatic/agent-trust-root, readOnly: true }
             - { name: tmp, mountPath: /tmp }
+            # The agent's token for the console's internal intent endpoint (every connected engine, a Hosted hive included).
+            - { name: console-token, mountPath: /var/run/secrets/pragmatic-tenant-admin, readOnly: true }
             - name: cfg-hive-agent
               mountPath: /etc/pragmatic/configuration
               readOnly: true
@@ -657,6 +697,16 @@ spec:
           configMap: { name: pragmatic-hive-agent-trust-root, items: [{ key: platform.pub.pem, path: platform.pub.pem }] }
         - name: tmp
           emptyDir: {}
+        # The agent's token for the console's internal intent endpoint only (audience pragmatic-tenant-admin, an hour, rotated);
+        # every connected engine, a Hosted hive included, forwards its environment intents to the console with it.
+        - name: console-token
+          projected:
+            defaultMode: 288
+            sources:
+              - serviceAccountToken:
+                  audience: pragmatic-tenant-admin
+                  expirationSeconds: 3600
+                  path: token
         - name: cfg-hive-agent
           configMap:
             name: pragmatic-config-pragmatic-hive-agent
@@ -744,6 +794,9 @@ spec:
           ports:
             - name: http
               containerPort: 7100
+            # The internal intent endpoint the hive agent forwards environment intents to (C3.4); a Hosted hive too.
+            - name: intents
+              containerPort: 7211
           env:
             - { name: PRAGMATIC_TENANT_ADMIN_DATA_ROOT, value: /data }
             - { name: PRAGMATIC_TENANT_ADMIN_PORT, value: "7100" }
@@ -770,6 +823,9 @@ spec:
             # A connected engine's environments are re-pointed to the image proxy by the same digests (C3.5); standalone keeps ghcr.io.
             - { name: PRAGMATIC_TENANT_ADMIN_IMAGE_REGISTRY, value: "registry.pragmatic-tech.ai" }
             - { name: PRAGMATIC_TENANT_ADMIN_OWNER_INITIAL_DIR, value: /run/secrets/pragmatic-owner-initial }
+            # The org parent link the provisioner mints at enrolment (Secret pragmatic-parent-link, optional): when present
+            # the realm delegates human sign-in to its parent and maps the parent operator group to admin; absent (an empty
+            # mount) the realm stays local-only. The Secret is created out-of-band, so chart values stay secret-free.
             - { name: PRAGMATIC_TENANT_ADMIN_PARENT_LINK_DIR, value: /run/secrets/pragmatic-parent-link }
             - { name: PRAGMATIC_REALM_SECRETS_OPTION, value: "custom" }
             - { name: PRAGMATIC_REALM_SECRETS_DATABASE_URL_FILE, value: /run/secrets/pragmatic-realm-secrets/database-url }
@@ -781,6 +837,11 @@ spec:
             # the environments' reader URL, with the realm master key, into every environment namespace.
             - { name: PRAGMATIC_TENANT_ADMIN_REALM_SECRETS_ROLES_DIR, value: /run/secrets/realm-secrets-roles }
             - { name: PRAGMATIC_TENANT_ADMIN_REALM_SECRETS_READER_URL_FILE, value: /run/secrets/realm-secrets-reader/database-url }
+            # The internal intent endpoint on 7211 (C3.4): its only caller is the hive agent (TokenReview, audience
+            # pragmatic-tenant-admin, the agent's account) — on a Hosted hive too, whose console still owns its environments.
+            - { name: PRAGMATIC_ENGINE_AGENT_SERVICE_ACCOUNT, value: "system:serviceaccount:pragmatic-system:pragmatic-hive-acme-hive-agent" }
+            # The engine's release version: the only version an environment intent may name.
+            - { name: PRAGMATIC_ENGINE_VERSION, value: "0.0.0" }
             # Hosted: the console advertises its email domain to the platform over the agent's relay (the agent-audience token).
             - { name: PRAGMATIC_TENANT_ADMIN_ROLLOUT_URL, value: "http://pragmatic-hive-agent-internal.pragmatic-system.svc:7210" }
             - { name: PRAGMATIC_TENANT_ADMIN_ROLLOUT_TOKEN_FILE, value: /var/run/secrets/pragmatic-hive-agent/token }
@@ -865,6 +926,8 @@ spec:
           secret: { secretName: pragmatic-postgres-superuser, defaultMode: 288, items: [{ key: database-url, path: database-url }] }
         - name: owner-initial
           secret: { secretName: pragmatic-owner-initial, defaultMode: 288, items: [{ key: email, path: email }, { key: password, path: password }] }
+        # Optional: created by the provisioner at enrolment (keys issuer, client_id, client_secret, group, optional
+        # groups_claim). Absent for a local-only tenant, when the mount is an empty directory and the seeder does nothing.
         - name: parent-link
           secret: { secretName: pragmatic-parent-link, optional: true, defaultMode: 288 }
         - name: release-descriptors

@@ -22,6 +22,7 @@ spec:
       ports:
         - protocol: TCP
           port: 7210
+
 ---
 # Source: pragmatic-engine/templates/postgres-statefulset.yaml
 # Only the console, the realm sign-in service and this hive's environments reach Postgres.
@@ -56,6 +57,7 @@ spec:
       ports:
         - protocol: TCP
           port: 5432
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
 apiVersion: networking.k8s.io/v1
@@ -78,7 +80,7 @@ spec:
       ports:
         - protocol: TCP
           port: 7100
-    # Only the hive agent reaches the internal intent endpoint (it also presents its token, checked by TokenReview).
+    # Only the hive agent reaches the internal intent endpoint (it also presents its token, checked by TokenReview); a Hosted hive too.
     - from:
         - podSelector:
             matchLabels:
@@ -86,6 +88,7 @@ spec:
       ports:
         - protocol: TCP
           port: 7211
+
 ---
 # Source: pragmatic-engine/templates/tenant-idp-deployment.yaml
 # The sign-in service trusts the forwarded client address, so only the ingress controller, the console and this hive's
@@ -121,12 +124,14 @@ spec:
       ports:
         - protocol: TCP
           port: 9443
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-deployment.yaml
 # The hive agent (level connected): it generates the hive's key in the cluster, serves the console's internal enrolment
 # API on 7210 (only the console's pods reach it: hive-agent-networkpolicy.yaml) and, once enrolled, reports over the signed
 # agent channel (C3.3). Hosted hives (set by the host agent, C5.1) enrol themselves with the host agent's one-time code
-# (Secret pragmatic-hive-enrolment-code), serve no internal API and bind it to cluster-admin; otherwise it gets the placer role
+# (Secret pragmatic-hive-enrolment-code), serve only the console-advert signing relay on 7210 (reached by the console only: TokenReview, audience
+# pragmatic-hive-agent, plus the NetworkPolicy) and bind it to cluster-admin; otherwise it gets the placer role
 # (hive-agent-placer-clusterrole.yaml: place, never look) fenced by the admission policy (hive-agent-admission-policy.yaml),
 # and the narrow Roles of hive-agent-rbac.yaml. Enrolled and Delegated agents apply pulled intents (C3.4): engine components
 # themselves, environments through the console's internal endpoint on 7211 with a token for audience pragmatic-tenant-admin.
@@ -137,6 +142,7 @@ metadata:
   namespace: pragmatic-system
   labels:
     pragmatic/hive: acme-hive
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
 apiVersion: v1
@@ -147,6 +153,7 @@ metadata:
   labels:
     pragmatic/hive: acme-hive
 automountServiceAccountToken: true
+
 ---
 # Source: pragmatic-engine/templates/tenant-idp-deployment.yaml
 # The realm sign-in service in its own namespace (the bootstrap created it with its Secrets). It keeps no data on a claim:
@@ -160,6 +167,7 @@ metadata:
   labels:
     pragmatic/hive: acme-hive
 automountServiceAccountToken: false
+
 ---
 # Source: pragmatic-engine/templates/descriptors-configmap.yaml
 # The release's component descriptors (and digests.json), baked in by tools/chart-build.ts from the components' release
@@ -181,6 +189,7 @@ data:
   pragmatic-postgres.json: "{\"component\":\"pragmatic-postgres\",\"schema\":1}"
   pragmatic-tenant-admin.json: "{\"component\":\"pragmatic-tenant-admin\",\"schema\":1}"
   pragmatic-tenant-idp.json: "{\"component\":\"pragmatic-tenant-idp\",\"schema\":1}"
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-deployment.yaml
 # The platform's trust root the agent pins at enrolment (public, values agent.trustRoot.publicKey).
@@ -193,6 +202,7 @@ metadata:
     pragmatic/hive: acme-hive
 data:
   platform.pub.pem: "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAdE1EAHq9DfJ16znpp0fqmi9/POakazXiNqkVxxj8otY=\n-----END PUBLIC KEY-----\n"
+
 ---
 # Source: pragmatic-engine/templates/postgres-applications-configmap.yaml
 apiVersion: v1
@@ -208,6 +218,7 @@ data:
   applications.conf: |
     pragmatic-tenant-admin tenant_admin tenant_admin
     pragmatic-tenant-idp tenant_idp tenant_idp
+
 ---
 # Source: pragmatic-engine/templates/release-configmaps.yaml
 # The public key the console verifies signed releases against (its release-keys folder: <key id>.pub.pem).
@@ -220,6 +231,7 @@ metadata:
     pragmatic/hive: acme-hive
 data:
   release-2026-11.pub.pem: "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAt4UFSruS/uj5bU6i9fQtc+mSG/4sqYXjPHGQgOMrock=\n-----END PUBLIC KEY-----\n"
+
 ---
 # Source: pragmatic-engine/templates/release-configmaps.yaml
 # The release's images the console may run in its environments (PinnedImageVerifier's allow-list), by digest: the
@@ -234,6 +246,7 @@ metadata:
 data:
   verified-images.json: "[{\"imageRef\":\"ghcr.io/pragmatic-tech-ai/pragmatic-env-server@sha256:c147bbacbef86760ca19c158833956667ebdfa0f15cf1c9878a708468d83674a\"}]"
   release: "0.0.0"
+
 ---
 # Source: pragmatic-engine/templates/postgres-statefulset.yaml
 # The hive's one pragmatic-postgres: a database and role per application (pragmatic-postgres-applications), the
@@ -254,6 +267,7 @@ spec:
   resources:
     requests:
       storage: 10Gi
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
 # The tenant admin console: its data claim (kept), account, Deployment, Service, Ingress and the NetworkPolicy that lets
@@ -273,6 +287,7 @@ spec:
   resources:
     requests:
       storage: 1Gi
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-placer-clusterrole.yaml
 # "Place, never look" (levels design §4, C3.4), as small as what the agent applies itself: it moves the engine's own
@@ -296,6 +311,7 @@ rules:
     resources: ["statefulsets"]
     resourceNames: ["pragmatic-postgres"]
     verbs: ["get", "patch", "update"]
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 # TokenReviews (the console's bearer), cluster-scoped. Nothing else is cluster-wide but the placer's four workloads by name.
@@ -309,6 +325,7 @@ rules:
   - apiGroups: ["authentication.k8s.io"]
     resources: ["tokenreviews"]
     verbs: ["create"]
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 # The image proxy's pull secret (C3.5): the agent writes `pragmatic-registry` into the engine's namespace, the sign-in service's and
@@ -330,6 +347,7 @@ rules:
     resources: ["secrets"]
     resourceNames: ["pragmatic-registry"]
     verbs: ["patch"]
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 # The console's access, as the platform's console install grants it: it creates and deletes its own hive's environment
@@ -353,9 +371,11 @@ rules:
     resourceNames: ["pragmatic-tenant-admin-acme-env"]
     verbs: ["bind"]
   # The hive agent's bearer on the internal intent endpoint (C3.4): audience pragmatic-tenant-admin, the agent's account.
+  # A Hosted hive too: its environments stay console-owned, so its agent forwards create/update/delete-environment here.
   - apiGroups: ["authentication.k8s.io"]
     resources: ["tokenreviews"]
     verbs: ["create"]
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 # What the console may do inside an environment namespace (bound there per environment, never cluster-wide).
@@ -376,6 +396,7 @@ rules:
   - apiGroups: ["networking.k8s.io"]
     resources: ["ingresses"]
     verbs: ["*"]
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-deployment.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -392,6 +413,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-hive-acme-hive-agent
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -408,6 +430,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-hive-acme-hive-agent
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -424,6 +447,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-hive-acme-hive-agent
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -440,6 +464,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-tenant-admin-acme
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 # What the connected agent may do for its enrolment and reports (C3.3), and nothing more: create Secrets (its identity
@@ -491,6 +516,7 @@ rules:
     resources: ["statefulsets"]
     resourceNames: ["pragmatic-postgres"]
     verbs: ["get"]
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 # The sign-in service's Deployment, for the agent's reports (in the sign-in service's namespace, pragmatic-idp-<tenant>).
@@ -514,6 +540,7 @@ rules:
     resources: ["secrets"]
     resourceNames: ["acme-prod-idp.hives.pragmatic-tech.ai-tls"]
     verbs: ["patch"]
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -548,6 +575,7 @@ rules:
     resources: ["secrets"]
     resourceNames: ["pragmatic-console-tls", "pragmatic-tls-dev-ca", "pragmatic-tls-dev-ca-key"]
     verbs: ["get", "update", "patch"]
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -575,6 +603,7 @@ rules:
     resources: ["secrets"]
     resourceNames: ["pragmatic-console-tls"]
     verbs: ["get", "patch"]
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -589,6 +618,7 @@ rules:
     resources: ["secrets"]
     resourceNames: ["pragmatic-console-tls"]
     verbs: ["get"]
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -606,6 +636,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-hive-acme-hive-agent
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -623,6 +654,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-hive-acme-hive-agent
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -640,6 +672,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-tenant-admin-acme
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -657,6 +690,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-tenant-admin-acme
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -674,9 +708,11 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-tenant-admin-acme
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-deployment.yaml
-# The agent's internal enrolment API (C3.3): reached by the console only (hive-agent-networkpolicy.yaml).
+# The agent's internal port (C3.3): the enrolment API, or on hosted the console-advert relay; reached by the console only
+# (TokenReview, audience pragmatic-hive-agent, plus hive-agent-networkpolicy.yaml).
 apiVersion: v1
 kind: Service
 metadata:
@@ -692,6 +728,7 @@ spec:
     - name: internal
       port: 7210
       targetPort: internal
+
 ---
 # Source: pragmatic-engine/templates/postgres-statefulset.yaml
 apiVersion: v1
@@ -710,6 +747,7 @@ spec:
     - name: postgres
       port: 5432
       targetPort: postgres
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
 apiVersion: v1
@@ -726,9 +764,10 @@ spec:
   ports:
     - port: 7100
       targetPort: http
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
-# The console's internal intent endpoint (C3.4): reached by the hive agent only (the NetworkPolicy below).
+# The console's internal intent endpoint (C3.4): reached by the hive agent only (the NetworkPolicy below); a Hosted hive too.
 apiVersion: v1
 kind: Service
 metadata:
@@ -744,6 +783,7 @@ spec:
     - name: intents
       port: 7211
       targetPort: intents
+
 ---
 # Source: pragmatic-engine/templates/tenant-idp-deployment.yaml
 apiVersion: v1
@@ -760,6 +800,7 @@ spec:
   ports:
     - port: 9443
       targetPort: https
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-deployment.yaml
 apiVersion: apps/v1
@@ -819,9 +860,11 @@ spec:
             - { name: PRAGMATIC_AGENT_IDP_DEPLOYMENT, value: "pragmatic-idp-acme" }
             - { name: PRAGMATIC_AGENT_POSTGRES_STATEFULSET, value: pragmatic-postgres }
             # Certificates and tunnel for the hive's names on the platform's hive domain (C5.2).
-            # Pull-only management (C3.4): the console's intent endpoint, the agent's token for it, its own Deployment.
+            # The console's internal intent endpoint and the agent's token for it (C3.4): environment intents are forwarded
+            # here on every connected engine, a Hosted hive included (its console still owns and creates its environments).
             - { name: PRAGMATIC_AGENT_CONSOLE_INTENT_URL, value: "http://pragmatic-tenant-admin-acme-internal.pragmatic-system.svc:7211" }
             - { name: PRAGMATIC_AGENT_CONSOLE_TOKEN_FILE, value: /var/run/secrets/pragmatic-tenant-admin/token }
+            # Its own Deployment: the agent applies the engine's components itself only when pull-managed (Enrolled/Delegated).
             - { name: PRAGMATIC_AGENT_DEPLOYMENT, value: "pragmatic-hive-acme-hive-agent" }
           readinessProbe:
             exec:
@@ -847,6 +890,7 @@ spec:
           volumeMounts:
             - { name: trust-root, mountPath: /etc/pragmatic/agent-trust-root, readOnly: true }
             - { name: tmp, mountPath: /tmp }
+            # The agent's token for the console's internal intent endpoint (every connected engine, a Hosted hive included).
             - { name: console-token, mountPath: /var/run/secrets/pragmatic-tenant-admin, readOnly: true }
             - name: cfg-hive-agent
               mountPath: /etc/pragmatic/configuration
@@ -862,7 +906,8 @@ spec:
           configMap: { name: pragmatic-hive-agent-trust-root, items: [{ key: platform.pub.pem, path: platform.pub.pem }] }
         - name: tmp
           emptyDir: {}
-        # The agent's token for the console's internal intent endpoint only (audience pragmatic-tenant-admin, an hour, rotated).
+        # The agent's token for the console's internal intent endpoint only (audience pragmatic-tenant-admin, an hour, rotated);
+        # every connected engine, a Hosted hive included, forwards its environment intents to the console with it.
         - name: console-token
           projected:
             defaultMode: 288
@@ -884,6 +929,7 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 4Mi
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
 apiVersion: apps/v1
@@ -957,7 +1003,7 @@ spec:
           ports:
             - name: http
               containerPort: 7100
-            # The internal intent endpoint the hive agent forwards environment intents to (C3.4).
+            # The internal intent endpoint the hive agent forwards environment intents to (C3.4); a Hosted hive too.
             - name: intents
               containerPort: 7211
           env:
@@ -986,6 +1032,9 @@ spec:
             # A connected engine's environments are re-pointed to the image proxy by the same digests (C3.5); standalone keeps ghcr.io.
             - { name: PRAGMATIC_TENANT_ADMIN_IMAGE_REGISTRY, value: "registry.pragmatic-tech.ai" }
             - { name: PRAGMATIC_TENANT_ADMIN_OWNER_INITIAL_DIR, value: /run/secrets/pragmatic-owner-initial }
+            # The org parent link the provisioner mints at enrolment (Secret pragmatic-parent-link, optional): when present
+            # the realm delegates human sign-in to its parent and maps the parent operator group to admin; absent (an empty
+            # mount) the realm stays local-only. The Secret is created out-of-band, so chart values stay secret-free.
             - { name: PRAGMATIC_TENANT_ADMIN_PARENT_LINK_DIR, value: /run/secrets/pragmatic-parent-link }
             - { name: PRAGMATIC_REALM_SECRETS_OPTION, value: "custom" }
             - { name: PRAGMATIC_REALM_SECRETS_DATABASE_URL_FILE, value: /run/secrets/pragmatic-realm-secrets/database-url }
@@ -1001,8 +1050,8 @@ spec:
             - { name: PRAGMATIC_TENANT_ADMIN_AGENT_URL, value: "http://pragmatic-hive-agent-internal.pragmatic-system.svc:7210" }
             - { name: PRAGMATIC_TENANT_ADMIN_AGENT_TOKEN_FILE, value: /var/run/secrets/pragmatic-hive-agent/token }
             - { name: PRAGMATIC_TENANT_ADMIN_CONSOLE_ADDRESS, value: "relayed-hive-subdomain" }
-            # Pull-only management (C3.4): the only caller of the internal intent endpoint on 7211 (TokenReview, audience
-            # pragmatic-tenant-admin).
+            # The internal intent endpoint on 7211 (C3.4): its only caller is the hive agent (TokenReview, audience
+            # pragmatic-tenant-admin, the agent's account) — on a Hosted hive too, whose console still owns its environments.
             - { name: PRAGMATIC_ENGINE_AGENT_SERVICE_ACCOUNT, value: "system:serviceaccount:pragmatic-system:pragmatic-hive-acme-hive-agent" }
             # The engine's release version: the only version an environment intent may name.
             - { name: PRAGMATIC_ENGINE_VERSION, value: "0.0.0" }
@@ -1086,6 +1135,8 @@ spec:
           secret: { secretName: pragmatic-postgres-superuser, defaultMode: 288, items: [{ key: database-url, path: database-url }] }
         - name: owner-initial
           secret: { secretName: pragmatic-owner-initial, defaultMode: 288, items: [{ key: email, path: email }, { key: password, path: password }] }
+        # Optional: created by the provisioner at enrolment (keys issuer, client_id, client_secret, group, optional
+        # groups_claim). Absent for a local-only tenant, when the mount is an empty directory and the seeder does nothing.
         - name: parent-link
           secret: { secretName: pragmatic-parent-link, optional: true, defaultMode: 288 }
         - name: release-descriptors
@@ -1129,6 +1180,7 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 4Mi
+
 ---
 # Source: pragmatic-engine/templates/tenant-idp-deployment.yaml
 apiVersion: apps/v1
@@ -1269,6 +1321,7 @@ spec:
           emptyDir:
             medium: Memory
             sizeLimit: 4Mi
+
 ---
 # Source: pragmatic-engine/templates/postgres-statefulset.yaml
 apiVersion: apps/v1
@@ -1387,6 +1440,7 @@ spec:
           emptyDir: {}
         - name: tmp
           emptyDir: {}
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-deployment.yaml
 apiVersion: networking.k8s.io/v1
@@ -1415,6 +1469,7 @@ spec:
                 name: pragmatic-tenant-admin-acme
                 port:
                   number: 7100
+
 ---
 # Source: pragmatic-engine/templates/tenant-idp-deployment.yaml
 # The controller terminates the browser's TLS with the console's certificate and re-encrypts to the sign-in service,
@@ -1448,6 +1503,7 @@ spec:
                 name: pragmatic-idp-acme
                 port:
                   number: 9443
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-admission-policy.yaml
 # The hive agent's admission fence (C3.4, "place, never look", enforced in the cluster, not promised), on the agent's
@@ -1565,6 +1621,7 @@ spec:
         && object.spec.template.spec.containers.all(c, (!has(c.securityContext) || ((!has(c.securityContext.privileged) || !c.securityContext.privileged) && (!has(c.securityContext.capabilities) || !has(c.securityContext.capabilities.add) || size(c.securityContext.capabilities.add) == 0))))
         && (!has(object.spec.template.spec.initContainers) || object.spec.template.spec.initContainers.all(c, (!has(c.securityContext) || ((!has(c.securityContext.privileged) || !c.securityContext.privileged) && (!has(c.securityContext.capabilities) || !has(c.securityContext.capabilities.add) || size(c.securityContext.capabilities.add) == 0))))))
       message: "The hive agent may never run a workload with hostPath, host namespaces, privileged containers or added capabilities."
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 # The console's admission fence (TenantConsoleAdmission): only its own hive's environment namespaces, enforcing a Pod
@@ -1601,6 +1658,7 @@ spec:
       message: "The console may only bind its environment role to its own ServiceAccount."
     - expression: "request.resource.resource != 'deployments' || request.namespace.startsWith('pragmatic-env-') || ((has(object.metadata.labels) == has(oldObject.metadata.labels) && (!has(object.metadata.labels) || object.metadata.labels == oldObject.metadata.labels)) && (has(object.metadata.annotations) == has(oldObject.metadata.annotations) && (!has(object.metadata.annotations) || object.metadata.annotations == oldObject.metadata.annotations)) && (has(object.metadata.ownerReferences) == has(oldObject.metadata.ownerReferences) && (!has(object.metadata.ownerReferences) || object.metadata.ownerReferences == oldObject.metadata.ownerReferences)) && (has(object.metadata.finalizers) == has(oldObject.metadata.finalizers) && (!has(object.metadata.finalizers) || object.metadata.finalizers == oldObject.metadata.finalizers)) && (has(object.spec.template.metadata.labels) == has(oldObject.spec.template.metadata.labels) && (!has(object.spec.template.metadata.labels) || object.spec.template.metadata.labels == oldObject.spec.template.metadata.labels)) && (has(object.spec.template.metadata.name) == has(oldObject.spec.template.metadata.name) && (!has(object.spec.template.metadata.name) || object.spec.template.metadata.name == oldObject.spec.template.metadata.name)) && (has(object.spec.template.metadata.namespace) == has(oldObject.spec.template.metadata.namespace) && (!has(object.spec.template.metadata.namespace) || object.spec.template.metadata.namespace == oldObject.spec.template.metadata.namespace)) && (has(object.spec.template.metadata.generateName) == has(oldObject.spec.template.metadata.generateName) && (!has(object.spec.template.metadata.generateName) || object.spec.template.metadata.generateName == oldObject.spec.template.metadata.generateName)) && (has(object.spec.template.metadata.ownerReferences) == has(oldObject.spec.template.metadata.ownerReferences) && (!has(object.spec.template.metadata.ownerReferences) || object.spec.template.metadata.ownerReferences == oldObject.spec.template.metadata.ownerReferences)) && (has(object.spec.template.metadata.finalizers) == has(oldObject.spec.template.metadata.finalizers) && (!has(object.spec.template.metadata.finalizers) || object.spec.template.metadata.finalizers == oldObject.spec.template.metadata.finalizers)) && (has(object.spec.template.spec) == has(oldObject.spec.template.spec) && (!has(object.spec.template.spec) || object.spec.template.spec == oldObject.spec.template.spec)) && (has(object.spec.replicas) == has(oldObject.spec.replicas) && (!has(object.spec.replicas) || object.spec.replicas == oldObject.spec.replicas)) && (has(object.spec.selector) == has(oldObject.spec.selector) && (!has(object.spec.selector) || object.spec.selector == oldObject.spec.selector)) && (has(object.spec.strategy) == has(oldObject.spec.strategy) && (!has(object.spec.strategy) || object.spec.strategy == oldObject.spec.strategy)) && (has(object.spec.minReadySeconds) == has(oldObject.spec.minReadySeconds) && (!has(object.spec.minReadySeconds) || object.spec.minReadySeconds == oldObject.spec.minReadySeconds)) && (has(object.spec.revisionHistoryLimit) == has(oldObject.spec.revisionHistoryLimit) && (!has(object.spec.revisionHistoryLimit) || object.spec.revisionHistoryLimit == oldObject.spec.revisionHistoryLimit)) && (has(object.spec.progressDeadlineSeconds) == has(oldObject.spec.progressDeadlineSeconds) && (!has(object.spec.progressDeadlineSeconds) || object.spec.progressDeadlineSeconds == oldObject.spec.progressDeadlineSeconds)) && (has(object.spec.paused) == has(oldObject.spec.paused) && (!has(object.spec.paused) || object.spec.paused == oldObject.spec.paused)) && (!has(object.spec.template.metadata.annotations) || object.spec.template.metadata.annotations.all(k, k == 'pragmatic-tech.ai/configuration-hash' || k == 'pragmatic-tech.ai/secrets-revision' || (has(oldObject.spec.template.metadata.annotations) && k in oldObject.spec.template.metadata.annotations && oldObject.spec.template.metadata.annotations[k] == object.spec.template.metadata.annotations[k]))) && (!has(oldObject.spec.template.metadata.annotations) || oldObject.spec.template.metadata.annotations.all(k, k == 'pragmatic-tech.ai/configuration-hash' || k == 'pragmatic-tech.ai/secrets-revision' || (has(object.spec.template.metadata.annotations) && k in object.spec.template.metadata.annotations && object.spec.template.metadata.annotations[k] == oldObject.spec.template.metadata.annotations[k]))))"
       message: "Outside its environment namespaces the console may only change a Deployment's configuration-hash annotation."
+
 ---
 # Source: pragmatic-engine/templates/hive-agent-admission-policy.yaml
 apiVersion: admissionregistration.k8s.io/v1
@@ -1612,6 +1670,7 @@ metadata:
 spec:
   policyName: pragmatic-hive-acme-hive-agent
   validationActions: ["Deny"]
+
 ---
 # Source: pragmatic-engine/templates/tenant-admin-rbac.yaml
 apiVersion: admissionregistration.k8s.io/v1
@@ -1638,6 +1697,7 @@ metadata:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "-19"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded,hook-failed
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: v1
@@ -1649,6 +1709,7 @@ metadata:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "-15"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded,hook-failed
+
 ---
 # Source: pragmatic-engine/templates/preflight-job.yaml
 # Preflight (pre-install, pre-upgrade; before anything else): the hive agent image checks the cluster version, the storage
@@ -1664,6 +1725,7 @@ metadata:
     helm.sh/hook: pre-install,pre-upgrade
     helm.sh/hook-weight: "-30"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded,hook-failed
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1687,6 +1749,7 @@ rules:
     resources: ["namespaces"]
     resourceNames: ["pragmatic-idp-acme", "pragmatic-system"]
     verbs: ["get", "patch"]
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 # The bootstrap reads only that the sign-in service's namespace exists (the namespace step made it).
@@ -1703,6 +1766,7 @@ rules:
     resources: ["namespaces"]
     resourceNames: ["pragmatic-idp-acme"]
     verbs: ["get"]
+
 ---
 # Source: pragmatic-engine/templates/preflight-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1722,6 +1786,7 @@ rules:
     verbs: ["list"]
   - nonResourceURLs: ["/version", "/.well-known/openid-configuration"]
     verbs: ["get"]
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1740,6 +1805,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-engine-namespace
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1758,6 +1824,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-engine-bootstrap
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/preflight-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1776,6 +1843,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-engine-preflight
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 # In pragmatic-system: create Secrets and the configuration objects; read and update only the engine's own Secrets, by name.
@@ -1813,6 +1881,7 @@ rules:
       - pragmatic-postgres-realm-secrets-environments
       - "pragmatic-console-tls"
     verbs: ["get", "patch"]
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 # In pragmatic-idp-acme: create Secrets and the configuration objects; read and update only the engine's own Secrets, by name.
@@ -1841,6 +1910,7 @@ rules:
       - pragmatic-tenant-idp-realm-secrets
       - "pragmatic-console-tls"
     verbs: ["get", "patch"]
+
 ---
 # Source: pragmatic-engine/templates/preflight-job.yaml
 # Reads only the kept engine's seed (its tenant and hive ids) and the operator's TLS Secret (its certificate's names and validity).
@@ -1859,6 +1929,7 @@ rules:
     resourceNames:
       - pragmatic-tenant-admin-seed
     verbs: ["get"]
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1878,6 +1949,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-engine-bootstrap
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1897,6 +1969,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-engine-bootstrap
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/preflight-job.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -1916,6 +1989,7 @@ subjects:
   - kind: ServiceAccount
     name: pragmatic-engine-preflight
     namespace: pragmatic-system
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: batch/v1
@@ -1982,6 +2056,7 @@ spec:
             requests:
               cpu: 50m
               memory: 128Mi
+
 ---
 # Source: pragmatic-engine/templates/bootstrap-job.yaml
 apiVersion: batch/v1
@@ -2054,6 +2129,7 @@ spec:
       volumes:
         - name: tmp
           emptyDir: {}
+
 ---
 # Source: pragmatic-engine/templates/preflight-job.yaml
 apiVersion: batch/v1
@@ -2131,3 +2207,4 @@ spec:
             requests:
               cpu: 50m
               memory: 128Mi
+
