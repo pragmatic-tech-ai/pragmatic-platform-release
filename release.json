@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "0.1.0-early.64",
+  "version": "0.1.0-early.65",
   "components": {
     "pragmatic-platform-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-admin",
-      "version": "0.1.56",
-      "digest": "sha256:d1514758f710475d41003e3580f85633d8ee67b704bbae4f6ff71833547f4cc7"
+      "version": "0.1.60",
+      "digest": "sha256:7ca5ce21f748c5d91125d40357ab26cb85c4e96e8a563cab48fff3d4b19de21e"
     },
     "pragmatic-platform-edge": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-edge",
@@ -14,8 +14,8 @@
     },
     "pragmatic-env-server": {
       "repository": "pragmatic-tech-ai/pragmatic-env-server",
-      "version": "0.1.7",
-      "digest": "sha256:d8e3503e68ada1e8c7c3abd763d5d38f2d465d21f28b168cc235ee348abde75d"
+      "version": "0.1.8",
+      "digest": "sha256:7846e492e20c3da5e3a5d830482e2eb48d3be209077a19a091c382af4b60ed1d"
     },
     "pragmatic-env-gateway": {
       "repository": "pragmatic-tech-ai/pragmatic-env-gateway",
