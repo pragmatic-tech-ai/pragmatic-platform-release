@@ -24,8 +24,8 @@
     },
     "pragmatic-hive-agent": {
       "repository": "pragmatic-tech-ai/pragmatic-hive-agent",
-      "version": "0.1.33",
-      "digest": "sha256:adc4e8cb0962d5f664e652ce624a5b9f54af61808d1230a284f2d27562fd10c2"
+      "version": "0.1.34",
+      "digest": "sha256:aa518b83d667abec389cf431f42c6c9efeaac1113e91e7ee19ed4e9a1282bf96"
     },
     "pragmatic-tenant-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-tenant-admin",
