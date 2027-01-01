@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "version": "0.1.0-early.69",
+  "version": "0.1.0-early.70",
   "components": {
     "pragmatic-platform-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-platform-admin",
@@ -29,8 +29,8 @@
     },
     "pragmatic-tenant-admin": {
       "repository": "pragmatic-tech-ai/pragmatic-tenant-admin",
-      "version": "0.1.38",
-      "digest": "sha256:abeae1dd1d51ad6d9bb1d1ee5278476562cd47b1c4cfda5700ef692aa5870ee0"
+      "version": "0.1.39",
+      "digest": "sha256:9488235223921a795bb5104a4485da1fc1c7d096146960542bc99050e4c890f5"
     },
     "pragmatic-tenant-idp": {
       "repository": "pragmatic-tech-ai/pragmatic-tenant-idp",
